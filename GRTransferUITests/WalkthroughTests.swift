@@ -60,6 +60,11 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["selectAll"].tap()
         transferLabel("Transfer 9 photos")
         app.buttons["transfer"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+        if allow.waitForExistence(timeout: 10) {
+            picture("04b Photos question")
+            allow.tap()
+        }
         wait(for: "9 photos saved", 60)
         app.terminate()
 

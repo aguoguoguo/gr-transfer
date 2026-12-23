@@ -60,23 +60,25 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO | grep -E 'error:|warning:.*GRTransfer|\*\* ' 
           xcrun simctl bootstatus "$SIM_ID" -b
-          xcrun simctl install "$SIM_ID" DerivedData/Build/Products/Debug-iphonesimulator/GRTransfer.app
-          xcrun simctl privacy "$SIM_ID" grant photos com.aguoguoguo.GRTransfer
           xcrun simctl status_bar "$SIM_ID" override --time 9:41 || true
 
-      - name: Unit tests, including large batches from the fake camera
-        run: |
-          xcodebuild test-without-building \
-            -project GRTransfer.xcodeproj -scheme GRTransfer \
-            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
-            -only-testing:GRTransferTests -resultBundlePath build/unit.xcresult
-
+      # First, because it answers the Photos question that the large batch needs answered.
       - name: Walk through every screen
+        timeout-minutes: 12
         run: |
           xcodebuild test-without-building \
             -project GRTransfer.xcodeproj -scheme GRTransfer \
             -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
             -only-testing:GRTransferUITests -resultBundlePath build/ui.xcresult
+
+      - name: Unit tests, including large batches from the fake camera
+        if: ${{ !cancelled() && env.SIM_ID != '' }}
+        timeout-minutes: 12
+        run: |
+          xcodebuild test-without-building \
+            -project GRTransfer.xcodeproj -scheme GRTransfer \
+            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
+            -only-testing:GRTransferTests -resultBundlePath build/unit.xcresult
 
       - name: Collect screenshots and logs
         if: always()

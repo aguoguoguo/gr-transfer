@@ -40,6 +40,10 @@ final class FakeCameraBatchTests: XCTestCase {
 
     func testLargeBatchWithADropoutKeepsMemoryLow() async throws {
         try await control("set?new=240&dropAfter=120")
+        // The question can't be answered from here. The walkthrough answers it.
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else {
+            return XCTFail("Photos access hasn't been allowed on this simulator")
+        }
         let saver = PhotoSaver()
         try await saver.requestAccess()
         let photos = try await client.photos()
