@@ -49,7 +49,8 @@ final class AppModel {
         static let paired = "cameraPeripheral"
     }
 
-    init(camera: CameraAPI = CameraClient(), ledger: TransferLedger = .standard()) {
+    init(camera: CameraAPI = CameraClient(), ledger saved: TransferLedger? = nil) {
+        let ledger = saved ?? .standard()
         self.camera = camera
         self.ledger = ledger
         size = TransferSize(rawValue: UserDefaults.standard.string(forKey: Keys.size) ?? "") ?? .xs
