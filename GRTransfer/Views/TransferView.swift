@@ -73,10 +73,8 @@ struct TransferView: View {
         return layout(title: "\(photoCount(n)) saved", paragraph: text, session: session) {
             Button("Open Photos") { openPhotosApp() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("openPhotos")
             HStack(spacing: 8) {
-                Button("Back to photos") { model.backToPhotos() }
-                    .buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
-                Button("Turn off camera") { Task { await model.turnOffCamera() } }
-                    .buttonStyle(LinkButton()).accessibilityIdentifier("turnOff")
+                Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
+                Button("Turn off camera") { Task { await model.turnOffCamera() } }.buttonStyle(LinkButton()).accessibilityIdentifier("turnOff")
             }
         }
     }
@@ -99,11 +97,9 @@ struct TransferView: View {
                 .buttonStyle(PrimaryButton()).disabled(working).accessibilityIdentifier("reconnect")
             HStack(spacing: 8) {
                 if join {
-                    Button("Join the Wi-Fi myself") { model.joinMyself() }
-                        .buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
+                    Button("Join the Wi-Fi myself") { model.joinMyself() }.buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
                 }
-                Button("Back to photos") { model.backToPhotos() }
-                    .buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
+                Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
             }
         }
     }
@@ -111,8 +107,7 @@ struct TransferView: View {
     private func cannotSave(_ session: TransferSession, _ message: String) -> some View {
         layout(title: "Couldn’t save to Photos", paragraph: message, session: session) {
             Button("Try again") { Task { await model.retrySaving() } }.buttonStyle(PrimaryButton())
-            Button("Back to photos") { model.backToPhotos() }
-                .buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
+            Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
         }
     }
 }

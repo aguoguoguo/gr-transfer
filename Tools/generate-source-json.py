@@ -1,4 +1,4 @@
-#!/usr/bin/env .venv/bin/python
+#!/usr/bin/env python3
 """Write the Flarestore / AltStore source.json for GR Transfer."""
 import argparse
 import datetime

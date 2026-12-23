@@ -89,7 +89,6 @@ struct ConnectView: View {
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 8).accessibilityAddTraits(.isHeader)
     }
-
     private func paragraph(_ text: String) -> some View {
         Text(text).font(.system(size: 16)).foregroundStyle(Theme.soft).lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -108,8 +107,7 @@ struct CameraDrawing: View {
             var grip = Path()
             grip.move(to: CGPoint(x: 2, y: 26))
             grip.addQuadCurve(to: CGPoint(x: 15, y: 12), control: CGPoint(x: 2, y: 12))
-            grip.addLine(to: CGPoint(x: 39, y: 12)); grip.addLine(to: CGPoint(x: 39, y: 116))
-            grip.addLine(to: CGPoint(x: 15, y: 116))
+            grip.addLines([CGPoint(x: 39, y: 12), CGPoint(x: 39, y: 116), CGPoint(x: 15, y: 116)])
             grip.addQuadCurve(to: CGPoint(x: 2, y: 103), control: CGPoint(x: 2, y: 116))
             grip.closeSubpath(); paint(grip, 0x303131)
             let rings: [(CGFloat, UInt32)] = [(43, 0x111111), (36, 0x292A2A), (21, 0x0A0B10), (12, 0x1C2742)]

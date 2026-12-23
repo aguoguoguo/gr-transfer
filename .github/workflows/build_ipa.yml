@@ -25,14 +25,14 @@ jobs:
           xcode-version: latest-stable
 
       - name: Check the fake camera
-        run: .venv/bin/python -m unittest Tools/test_fake_camera.py
+        run: python3 -m unittest Tools/test_fake_camera.py
 
       # The fake camera gets the real one's address, so the app runs unchanged, with its real
       # address and its real rules about plain HTTP.
       - name: Start the fake camera at 192.168.0.1
         run: |
           sudo ifconfig lo0 alias 192.168.0.1
-          sudo -b sh -c '.venv/bin/python Tools/fake_camera.py --host 192.168.0.1 --port 80 --control-port 8099 --folder-split 5 --size-xs 1500000 --size-full 12000000 > /tmp/fake-camera.log 2>&1'
+          sudo -b sh -c 'python3 Tools/fake_camera.py --host 192.168.0.1 --port 80 --control-port 8099 --folder-split 5 --size-xs 1500000 --size-full 12000000 > /tmp/fake-camera.log 2>&1'
           for i in $(seq 20); do curl -fs http://192.168.0.1/v1/ping && break || sleep 1; done
           curl -fs http://127.0.0.1:8099/state
 
@@ -43,7 +43,7 @@ jobs:
 
       - name: Build for the simulator
         run: |
-          SIM_ID=$(xcrun simctl list devices available iPhone --json | .venv/bin/python -c "
+          SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "
           import json, sys
           data = json.load(sys.stdin)['devices']
           for runtime, devs in sorted(data.items(), reverse=True):
@@ -110,7 +110,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${MARKETING_VERSION}"
-          .venv/bin/python Tools/generate-source-json.py \
+          python3 Tools/generate-source-json.py \
             --repo "${{ github.repository }}" \
             --version "$MARKETING_VERSION" \
             --build "$BUILD_NUMBER" \

@@ -43,8 +43,7 @@ struct PickView: View {
 
     private var subtitle: String {
         let base = model.newPhotos.isEmpty ? "Nothing new on your GR III" : "\(model.newPhotos.count) on your GR III"
-        if let battery = model.battery { return "\(base), battery \(battery)%" }
-        return base
+        return model.battery.map { "\(base), battery \($0)%" } ?? base
     }
 
     private var header: some View {
@@ -73,16 +72,13 @@ struct PickView: View {
     private var tray: some View {
         VStack(spacing: 10) {
             SizePicker(selection: $model.size)
-            Button { Task { await model.transfer() } } label: {
-                Text(transferTitle)
-            }
-            .buttonStyle(PrimaryButton()).disabled(model.selection.isEmpty).accessibilityIdentifier("transfer")
+            Button { Task { await model.transfer() } } label: { Text(transferTitle) }
+                .buttonStyle(PrimaryButton()).disabled(model.selection.isEmpty).accessibilityIdentifier("transfer")
         }
         .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, 10).frame(maxWidth: .infinity)
         .background {
             Rectangle().fill(.ultraThinMaterial).overlay { Color.white.opacity(0.9) }
-                .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-                .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }.ignoresSafeArea(edges: .bottom)
         }
     }
 }

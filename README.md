@@ -14,7 +14,7 @@ An iPhone app that copies JPEGs from a Ricoh GR III to Photos over the camera's 
 
 GitHub Actions tests and builds every push to `main` and publishes a release. `HANDOFF.md` has the current state and `AGENTS.md` the rules. The approved design is `mocks/v1.html`, number 1. Edit `mocks/v1.src.html`, then run `node mocks/build.mjs`.
 
-Try the camera side without a camera: `.venv/bin/python Tools/fake_camera.py`.
+Try the camera side without a camera: `python3 Tools/fake_camera.py`.
 
 ## Thanks
 
