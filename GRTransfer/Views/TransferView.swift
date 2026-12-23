@@ -125,13 +125,13 @@ struct MiniGrid: View {
             LazyVGrid(columns: columns, spacing: 3) {
                 ForEach(photos) { photo in
                     let done = saved.contains(photo.id)
-                    ZStack {
-                        Theme.segbg
+                    // An overlay, because a filling picture in a stack would widen the square.
+                    Theme.segbg.aspectRatio(1, contentMode: .fit).overlay {
                         if let image = model.loader.image(photo.id) {
                             Image(uiImage: image).resizable().scaledToFill()
                                 .opacity(done ? 1 : 0.25).animation(.easeInOut(duration: 0.3), value: done)
                         }
-                    }.aspectRatio(1, contentMode: .fit).clipped()
+                    }.clipped()
                 }
             }.padding(.horizontal, 20)
         }.scrollIndicators(.hidden)

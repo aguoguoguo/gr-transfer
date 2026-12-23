@@ -4,7 +4,9 @@ Updated 24 December 2026.
 
 ## State
 
-First version. Tested against a pretend camera in the iPhone simulator only. **Nothing has been tried on a real GR III or a real iPhone yet.**
+First version, published. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release.
+
+Tested against a pretend camera in the iPhone simulator on GitHub: every screen, a dropout, and 240 XS plus 30 full-size photos in one go. The simulator has no Bluetooth and never joins Wi-Fi, so **that code has never run**. **Nothing has been tried on a real GR III or a real iPhone yet.**
 
 ## How connecting works
 
