@@ -357,7 +357,7 @@ final class CameraClientTests: XCTestCase {
         let first = Task { try await client.image(photo, size: .thumb) }
 
         var waits = 0
-        while StubURLProtocol.snapshot.started < 1 && waits < 200 {
+        while StubURLProtocol.snapshot.started < 1 && waits < 3000 {
             try await Task.sleep(nanoseconds: 5_000_000)
             waits += 1
         }

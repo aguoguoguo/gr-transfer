@@ -158,7 +158,9 @@ struct PhotoGrid: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard grid.indexPathForItem(at: gestureRecognizer.location(in: grid)) != nil else { return false }
             if gestureRecognizer === panRecognizer {
-                guard longPressRecognizer.state == .possible, let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+                // By now the hold has usually failed, because the finger moved. Only a hold that opened a photo counts.
+                guard longPressRecognizer.state != .began, longPressRecognizer.state != .changed,
+                      let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
                 let velocity = pan.velocity(in: grid)
                 return abs(velocity.x) > 1.2 * abs(velocity.y)
             }
