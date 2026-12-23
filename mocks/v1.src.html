@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GR transfer mocks</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+.wrap{max-width:390px;margin:0 auto}
+.pickers{display:grid;gap:8px;margin-bottom:12px}
+.row{display:flex;gap:6px}
+.row button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--border,#ccc);font-size:14px;color:var(--foreground,#111)}
+.row button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff);border-color:transparent}
+.row.small button{font-size:12.5px;min-height:38px;border-radius:19px}
+.phone{position:relative;height:720px;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px rgba(128,128,128,.45);user-select:none;-webkit-user-select:none;display:flex;flex-direction:column}
+.status{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 26px 0;font-size:14px;font-weight:600}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.scroll{flex:1;overflow-y:auto;padding-bottom:150px;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.cell{position:relative;display:block;width:100%;touch-action:pan-y}
+.cell img,.big img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tray{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 26px;display:grid;gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border-radius:11px;padding:3px;background:var(--segbg)}
+.seg button{min-height:44px;border-radius:9px;font-size:14px;line-height:1.15;color:var(--ink)}
+.seg small{display:block;font-size:12px;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--segon);color:var(--segink)}.seg button[aria-pressed=true] small{color:inherit;opacity:.75}
+.go{min-height:52px;border-radius:14px;background:var(--acc);color:var(--accink);font-weight:600;font-size:17px;width:100%}
+.go[disabled]{opacity:.35;cursor:default}
+.link{color:var(--link);min-height:44px;font-size:16px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px 20px}
+.mid h2,.msg h2{margin:0 0 8px;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.mid p,.msg p{margin:0;color:var(--soft)}
+.foot{padding:12px 16px 26px;display:grid;gap:6px;text-align:center}
+.cam{width:210px;margin:0 0 30px}
+.msg{padding:18px 20px 16px}
+.bar{height:6px;border-radius:3px;background:var(--segbg);overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:0 20px;overflow:auto;flex:1;align-content:start}
+.mini div{aspect-ratio:1;position:relative;overflow:hidden}.mini img{width:100%;height:100%;object-fit:cover;opacity:.25;transition:opacity .3s}.mini .ok img{opacity:1}
+/* 1 Camera roll */
+.d1{--bg:#fff;--ink:#000;--soft:#6a6a70;--acc:#007aff;--accink:#fff;--link:#0068d9;--segbg:#e9e9ee;--segon:#fff;--segink:#000}
+.d1 .head{padding:6px 16px 10px;display:flex;justify-content:space-between;align-items:flex-end}
+.d1 h1{margin:0;font-size:32px;letter-spacing:-.02em;line-height:1.1}.head p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.d1 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.d1 .cell{aspect-ratio:1}
+.d1 .sel img{transform:scale(.86);border-radius:8px}.d1 .cell img{transition:transform .15s}.d1 .sel{background:#d9eaff}
+.d1 .cell b{position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.45);color:#fff;font-size:14px;line-height:20px;text-align:center}
+.d1 .sel b{background:#007aff}.d1 .old b{display:none}.d1 .old.sel b{display:block}
+.d1 .sub{padding:22px 16px 8px;font-weight:600;font-size:19px;display:flex;justify-content:space-between;align-items:baseline}.d1 .sub span{font-size:14px;color:var(--soft);font-weight:400}
+.d1 .tray{background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid #d8d8dc}
+/* 2 Contact sheet */
+.d2{--bg:#000;--ink:#fff;--soft:#b5b2ab;--acc:#e3342b;--accink:#fff;--link:#f2b33d;--segbg:#2c2a27;--segon:#f2f0ea;--segink:#000;font-family:"Avenir Next","Avenir",system-ui,sans-serif}
+.d2 .head{padding:4px 14px 12px;display:flex;justify-content:space-between;align-items:center}
+.d2 h1{margin:0;font-family:"Avenir Next Condensed","Avenir Next",sans-serif;font-size:27px;font-weight:700;line-height:1.1}
+.d2 .strip{background:#1d1a16;margin-bottom:10px;padding:0 5px}
+.d2 .grid{padding:0 6px;display:grid;grid-template-columns:repeat(3,1fr);gap:0 5px}
+.d2 .cell{padding:19px 0 9px;margin-bottom:9px;background:#1d1a16}
+.d2 .cell img{aspect-ratio:3/2;height:auto}
+.d2 .cell em{position:absolute;top:2px;left:3px;font:600 12px/16px "Avenir Next Condensed","Avenir Next",sans-serif;color:#f2b33d}
+.d2 .cell svg{position:absolute;inset:8px -5px -1px -5px;width:calc(100% + 10px);height:calc(100% - 7px);display:none;z-index:2;overflow:visible}
+.d2 .sel svg{display:block}.d2 .sel path{stroke-dasharray:1000;animation:draw .28s ease-out}
+@keyframes draw{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
+.d2 .old img{opacity:.5}.d2 .old.sel img{opacity:1}
+.d2 .sub{padding:12px 14px 8px;font-size:16px;font-weight:600}.d2 .sub span{color:var(--soft);font-weight:400;font-size:14px;margin-left:8px}
+.d2 .tray{background:#000;border-top:1px solid #3a3733}
+/* 3 One at a time */
+.d3{--bg:#e6e9ea;--ink:#17211f;--soft:#53605d;--acc:#0b5c4a;--accink:#fff;--link:#0b5c4a;--segbg:#d2d8d8;--segon:#fff;--segink:#17211f}
+.d3 .head{padding:6px 18px 12px;display:flex;justify-content:space-between;align-items:center}
+.d3 h1{margin:0;font-size:20px}
+.d3 .big{position:relative;aspect-ratio:3/2;margin:0;touch-action:pan-y;width:100%;display:block}
+.d3 .pickbtn{margin:16px auto 0;display:block;min-width:200px;min-height:50px;border-radius:25px;border:2px solid var(--acc);color:var(--acc);font-weight:600}
+.d3 .pickbtn[aria-pressed=true]{background:var(--acc);color:#fff}
+.d3 .meta{display:flex;justify-content:space-between;padding:10px 18px 0;font-size:14px;color:var(--soft)}
+.d3 .film{display:flex;gap:4px;overflow-x:auto;padding:22px 18px 8px;scrollbar-width:none;scroll-behavior:smooth}.d3 .film::-webkit-scrollbar{display:none}
+.d3 .film .t{flex:none;width:62px;height:62px;position:relative;border-radius:6px;overflow:hidden;opacity:.62}
+.d3 .film .t img{width:100%;height:100%;object-fit:cover}.d3 .film .cur{opacity:1;box-shadow:0 0 0 3px var(--ink)}
+.d3 .film .p{opacity:1}.d3 .film .p::after{content:"✓";position:absolute;right:3px;bottom:3px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font:700 12px/20px system-ui;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+<div class="pickers"><div class="row" id="ds"></div><div class="row small" id="ss"></div></div>
+<div id="app"></div></div>
+<script>
+const P=/*PHOTOS*/[];const NEW=14;
+const D=['1. Camera roll','2. Contact sheet','3. One by one'],S=[['connect','Connect'],['pick','Pick'],['send','Transfer'],['done','Done'],['lost','Dropout']];
+let d=1,s='pick',size='XS',sel=new Set([0,2,3,4]),cur=0,n=0,timer,top0=0;
+const $=q=>document.querySelector(q),name=i=>'R0001'+String(287-i-(i>=NEW?9:0));
+const mb=k=>{const m=k*(size=='XS'?1.5:12);return (m<10&&m%1?m.toFixed(1):Math.round(m))+' MB'};
+const ph=k=>k+(k==1?' photo':' photos');
+const cam=`<svg class="cam" viewBox="0 0 210 118" role="img" aria-label="Ricoh GR III"><path d="M148 6h24v8h-24z" fill="#444"/><rect x="2" y="12" width="206" height="104" rx="13" fill="#1f2020"/><path d="M2 26q0-14 13-14h24v104H15q-13 0-13-13z" fill="#303131"/><circle cx="116" cy="66" r="43" fill="#111"/><circle cx="116" cy="66" r="36" fill="#292a2a"/><circle cx="116" cy="66" r="21" fill="#0a0b10"/><circle cx="116" cy="66" r="12" fill="#1c2742"/><circle cx="111" cy="61" r="4" fill="#8794b5"/><text x="180" y="103" fill="#ddd" font-size="15" font-weight="700" font-family="Helvetica" text-anchor="middle">GR</text><circle cx="190" cy="27" r="3" fill="#4aa3ff"/></svg>`;
+const loops=['M12 14C40 2 88 3 97 22c7 20 4 52-8 64C70 98 24 97 9 84 0 68 1 30 16 12c10-7 30-8 42-8','M20 8C52 0 92 6 96 26c5 24 2 50-14 61C58 97 20 95 7 80 0 58 2 26 22 9c14-6 26-5 36-3'];
+const tray=()=>`<div class="tray"><div class="seg" role="group" aria-label="Photo size">${[['XS','1920 × 1280'],['Full','6000 × 4000']].map(([a,b])=>`<button data-size="${a}" aria-pressed="${size==a}">${a}<small>${b}</small></button>`).join('')}</div><button class="go" data-go="send" ${sel.size?'':'disabled'}>${sel.size?`Transfer ${ph(sel.size)}, ${mb(sel.size)}`:'Select photos to transfer'}</button></div>`;
+const all=()=>[...Array(NEW).keys()].every(i=>sel.has(i));
+const cell=i=>`<button class="cell ${sel.has(i)?'sel':''} ${i>=NEW?'old':''}" data-i="${i}" aria-pressed="${sel.has(i)}" aria-label="Photo ${name(i)}${i>=NEW?', already transferred':''}"><img src="${P[i]}" alt="">${d==1?`<b>${sel.has(i)?'✓':''}</b>`:`<em>${name(i)}</em><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${loops[i%2]}" fill="none" stroke="#e3342b" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`}</button>`;
+const range=(a,b)=>Array.from({length:b-a},(_,k)=>cell(a+k)).join('');
+function pick(){
+ if(d<3)return `<div class="head"><div><h1>${d==1?'New photos':'14 new frames'}</h1><p>${d==1?'14 on your GR III':'From your GR III'}</p></div><button class="link" data-all>${all()?'Clear':'Select all'}</button></div><div class="scroll"><div class="grid">${range(0,NEW)}</div><div class="sub">Already transferred <span>9 photos</span></div><div class="grid">${range(NEW,P.length)}</div></div>${tray()}`;
+ return `<div class="head"><h1>${cur<NEW?`${cur+1} of 14 new`:'Already transferred'}</h1><button class="link" data-all>${all()?'Clear':'Select all'}</button></div><div class="big" data-big><img src="${P[cur]}" alt="Photo ${name(cur)}"></div><div class="meta"><span>${name(cur)}</span><span>f/${[2.8,5.6,8][cur%3]}, 1/${[250,500,125][cur%3]}, ISO ${[200,400,1600][cur%3]}</span></div><button class="pickbtn" data-pick aria-pressed="${sel.has(cur)}">${sel.has(cur)?'✓ Selected':'Select photo'}</button><div class="film">${P.map((p,i)=>`<button class="t ${i==cur?'cur':''} ${sel.has(i)?'p':''}" data-t="${i}" aria-label="Show ${name(i)}"><img src="${p}" alt=""></button>`).join('')}</div>${tray()}`}
+const mini=k=>`<div class="mini">${[...sel].sort((a,b)=>a-b).map((i,j)=>`<div class="${j<k?'ok':''}"><img src="${P[i]}" alt=""></div>`).join('')}</div>`;
+function view(){const t=sel.size;
+ if(s=='connect')return `<div class="mid">${cam}<h2>Turn on your GR III</h2><p>Keep it near your iPhone. The app wakes its Wi-Fi and joins it.</p></div><div class="foot"><button class="go" data-go="pick">Connect</button><button class="link">Join the Wi-Fi myself</button></div>`;
+ if(s=='pick')return pick();
+ if(s=='send')return `<div class="msg"><h2>Transferring ${Math.min(n+1,t)} of ${t}</h2><p>${size=='XS'?'XS':'Full size'}, ${mb(t-n)} left. Keep the camera on.</p><div class="bar"><i style="width:${n/t*100}%"></i></div></div>${mini(n)}<div class="foot"><button class="link" data-go="pick">Stop</button></div>`;
+ if(s=='done')return `<div class="msg"><h2>${ph(t)} saved</h2><p>They’re in the GR album in Photos.</p></div>${mini(t)}<div class="foot"><button class="go">Open Photos</button><button class="link" data-go="connect">Turn off camera</button></div>`;
+ const k=Math.max(1,Math.floor(t/2));return `<div class="msg"><h2>Camera disconnected</h2><p>${k} of ${t} photos saved. Turn the camera back on to transfer the rest.</p></div>${mini(k)}<div class="foot"><button class="go" data-go="send" data-from="${k}">Reconnect and transfer ${t-k}</button><button class="link" data-go="pick">Back to photos</button></div>`}
+function draw(){const sc=$('.scroll'),f=$('.film');top0=sc?sc.scrollTop:0;const fx=f?f.scrollLeft:0;
+ $('#ds').innerHTML=D.map((x,i)=>`<button data-d="${i+1}" aria-pressed="${d==i+1}">${x}</button>`).join('');
+ $('#ss').innerHTML=S.map(([k,x])=>`<button data-go="${k}" aria-pressed="${s==k}">${x}</button>`).join('');
+ $('#app').innerHTML=`<div class="phone d${d}"><div class="status"><span>9:41</span><span>${s=='connect'||s=='lost'?'':'Camera 72%'}</span></div><div class="scr">${view()}</div></div>`;
+ if($('.scroll'))$('.scroll').scrollTop=top0;if($('.film')){$('.film').scrollLeft=fx;const w=$('.film').clientWidth;$('.film').scrollLeft=cur*66-w/2+49}}
+function go(k,from=0){clearInterval(timer);if(k!='pick'&&k!='connect'&&!sel.size)sel=new Set([0,2,3,4]);s=k;n=from;draw();if(k=='send')timer=setInterval(()=>{n++;if(n>=sel.size){clearInterval(timer);s='done'}draw()},size=='XS'?450:1100)}
+const tog=(i,on)=>{on?sel.add(i):sel.delete(i)};
+/* light repaint so the red loop only draws on the photo just tapped */
+function paint(){document.querySelectorAll('.cell').forEach(c=>{const on=sel.has(+c.dataset.i);c.classList.toggle('sel',on);c.setAttribute('aria-pressed',on);const b=c.querySelector('b');if(b)b.textContent=on?'✓':''});$('.tray').outerHTML=tray();$('[data-all]').textContent=all()?'Clear':'Select all'}
+let drag=null,skip=false;
+document.addEventListener('pointerdown',e=>{skip=false;const c=e.target.closest('.cell'),b=e.target.closest('[data-big]');if(c)drag={i:+c.dataset.i,x:e.clientX,y:e.clientY,on:!sel.has(+c.dataset.i),base:new Set(sel),go:false};if(b)drag={big:1,x:e.clientX}});
+document.addEventListener('pointermove',e=>{if(!drag||drag.big)return;if(!drag.go){if(Math.abs(e.clientX-drag.x)<10)return;drag.go=true}const c=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(!c)return;const j=+c.dataset.i;sel=new Set(drag.base);for(let k=Math.min(j,drag.i);k<=Math.max(j,drag.i);k++)tog(k,drag.on);paint()});
+document.addEventListener('pointerup',e=>{if(drag?.big){const x=e.clientX-drag.x;if(Math.abs(x)>35){cur=Math.max(0,Math.min(P.length-1,cur+(x<0?1:-1)));draw()}}else if(drag?.go)skip=true;drag=null});
+document.addEventListener('pointercancel',()=>drag=null);
+document.addEventListener('click',e=>{if(skip){skip=false;return}const b=e.target.closest('button');if(!b||b.disabled)return;const x=b.dataset;
+ if(x.d){d=+x.d;draw()}else if(x.go)go(x.go,+x.from||0);else if(x.size){size=x.size;s=='pick'&&d<3?paint():draw()}
+ else if('all'in x){if(all())sel.clear();else for(let i=0;i<NEW;i++)sel.add(i);d<3?paint():draw()}
+ else if(x.i){tog(+x.i,!sel.has(+x.i));paint()}else if(x.t){cur=+x.t;draw()}else if('pick'in x){tog(cur,!sel.has(cur));draw()}});
+draw();
+</script></body></html>
