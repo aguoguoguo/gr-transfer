@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bluetooth wakes your Ricoh GR and turns on its Wi-Fi.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Photos are copied from your Ricoh GR over its own Wi-Fi.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photos from your camera are saved to an album called GR.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Photos from your camera are saved to Photos.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>192.168.0.1</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

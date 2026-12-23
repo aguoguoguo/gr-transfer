@@ -1,0 +1,63 @@
+name: GRTransfer
+options:
+  bundleIdPrefix: com.aguoguoguo
+  deploymentTarget:
+    iOS: '17.0'
+  xcodeVersion: '15.0'
+settings:
+  base:
+    SWIFT_VERSION: '5'
+    TARGETED_DEVICE_FAMILY: '1'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    DEVELOPMENT_TEAM: ''
+    ENABLE_DEBUG_DYLIB: 'NO'
+targets:
+  GRTransfer:
+    type: application
+    platform: iOS
+    sources:
+      - path: GRTransfer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aguoguoguo.GRTransfer
+        PRODUCT_NAME: GRTransfer
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/AppInfo.plist
+        INFOPLIST_KEY_CFBundleDisplayName: GR Transfer
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  GRTransferTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GRTransferTests
+    dependencies:
+      - target: GRTransfer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  GRTransferUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: GRTransferUITests
+    dependencies:
+      - target: GRTransfer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  GRTransfer:
+    build:
+      targets:
+        GRTransfer: all
+    test:
+      targets:
+        - name: GRTransferTests
+          parallelizable: false
+        - name: GRTransferUITests
+          parallelizable: false
