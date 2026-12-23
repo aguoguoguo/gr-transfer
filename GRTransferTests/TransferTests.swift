@@ -151,7 +151,7 @@ final class TransferTests: XCTestCase {
 
     func testLedgerSurvivesAHalfWrittenLine() throws {
         let file = folder.appending(path: "ledger")
-        try Data(#"{"id":"100RICOH/A.JPG"}"#.utf8 + "\n".utf8 + #"{"id":"100RIC"#.utf8).write(to: file)
+        try Data((#"{"id":"100RICOH/A.JPG"}"# + "\n" + #"{"id":"100RIC"#).utf8).write(to: file)
         let ledger = TransferLedger(file: file)
         XCTAssertEqual(ledger.count, 1)
         try ledger.record(CameraPhoto(folder: "100RICOH", file: "B.JPG"), taken: nil)
