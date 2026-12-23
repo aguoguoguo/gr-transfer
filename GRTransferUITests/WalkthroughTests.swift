@@ -97,7 +97,8 @@ final class WalkthroughTests: XCTestCase {
 
         // Scrolling still works, and the transferred ones are marked below.
         app.swipeUp()
-        wait(for: "Already transferred")
+        let heading = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Already transferred, 9 photos")).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
         picture("08 Already transferred")
         transferLabel("Transfer 4 photos, 48 MB")
 
