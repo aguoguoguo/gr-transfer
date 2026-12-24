@@ -47,7 +47,8 @@ final class CameraClient: CameraAPI, @unchecked Sendable {
             return CameraStatus(
                 model: model,
                 battery: Self.intValue(object["battery"]),
-                firmware: (object["firmwareVersion"] ?? object["firmware"]) as? String
+                firmware: (object["firmwareVersion"] ?? object["firmware"]) as? String,
+                shotsLeft: Self.shotsLeft(object["storages"])
             )
         }
     }
@@ -104,7 +105,12 @@ final class CameraClient: CameraAPI, @unchecked Sendable {
             return PhotoInfo(
                 size: Self.intValue(object["size"]),
                 taken: taken,
-                orientation: Self.intValue(object["orientation"])
+                orientation: Self.intValue(object["orientation"]),
+                shutter: object["tv"] as? String,
+                aperture: object["av"] as? String,
+                iso: object["sv"] as? String,
+                exposure: object["xv"] as? String,
+                camera: object["cameraModel"] as? String
             )
         }
     }
@@ -123,13 +129,15 @@ final class CameraClient: CameraAPI, @unchecked Sendable {
         }
     }
 
-    func download(_ photo: CameraPhoto, size: ImageSize, to destination: URL) async throws -> Int {
+    func download(_ photo: CameraPhoto, size: ImageSize, to destination: URL,
+                  progress: (@Sendable (Double) -> Void)? = nil) async throws -> Int {
         try await gated("download") {
             let query: [URLQueryItem] = size == .xs ? [URLQueryItem(name: "size", value: "xs")] : []
             let url = self.makeURL(path: ["photos", photo.folder, photo.file], query: query)
             let started = Date()
             let request = self.makeRequest(url)
-            let (tempURL, response) = try await self.session.download(for: request)
+            let (tempURL, response) = try await self.session.download(
+                for: request, delegate: progress.map(DownloadWatcher.init))
 
             do {
                 guard let http = response as? HTTPURLResponse else { throw CameraError.notACamera }
@@ -234,6 +242,14 @@ final class CameraClient: CameraAPI, @unchecked Sendable {
         if let int = value as? Int { return int }
         if let double = value as? Double { return Int(double) }
         return nil
+    }
+
+    /// New photos go to the card when there is one, otherwise to the camera's own memory.
+    private static func shotsLeft(_ value: Any?) -> Int? {
+        guard let storages = value as? [[String: Any]] else { return nil }
+        let ready = storages.filter { ($0["equipped"] as? Bool) != false && ($0["available"] as? Bool) != false }
+        let card = ready.first { ($0["name"] as? String)?.hasPrefix("sd") == true }
+        return intValue((card ?? ready.first)?["remain"])
     }
 
     private static func checkRefused(_ object: [String: Any]) throws {
@@ -349,6 +365,20 @@ final class CameraClient: CameraAPI, @unchecked Sendable {
         }
         if error is CancellationError { return "cancelled" }
         return String(describing: error)
+    }
+}
+
+/// Reports how much of a download has arrived. The async download call doesn't pass on the usual
+/// progress messages, so this watches the task itself.
+private final class DownloadWatcher: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let report: @Sendable (Double) -> Void
+    private var watching: NSKeyValueObservation?
+
+    init(report: @escaping @Sendable (Double) -> Void) { self.report = report }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        let report = report
+        watching = task.progress.observe(\.fractionCompleted) { progress, _ in report(progress.fractionCompleted) }
     }
 }
 

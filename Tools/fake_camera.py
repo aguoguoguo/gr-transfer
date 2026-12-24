@@ -24,7 +24,8 @@ from datetime import datetime, timedelta
 from urllib.parse import parse_qs, unquote, urlsplit
 
 PING_TIME = "2026-12-24T09:41:00"
-BASE_TIME = datetime(2026, 12, 20, 10, 0, 0)
+TODAY = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+BASE_TIME = TODAY - timedelta(days=3)
 
 # JPEG COM segment payloads are filled with a byte that is not 0xFF.
 FILL_CHUNK = b"P" * 65536
@@ -34,8 +35,28 @@ CHUNK = 65536
 CAMERA_MODEL = "RICOH GR III"
 
 
-def photo_datetime(index):
-    return (BASE_TIME + timedelta(minutes=index)).strftime("%Y-%m-%dT%H:%M:%S")
+# The first photos were taken three days ago, then yesterday, then today. With `perDay` set, that
+# many photos a day, the last ones today.
+DAY_STARTS = ((15, 0, 8), (9, 1, 17), (0, 3, 11))
+EXPOSURES = (("1.500", "5.6", "200", "0.0"), ("1.1000", "8.0", "200", "-0.3"), ("1.125", "4.0", "400", "-0.7"),
+             ("1.250", "5.6", "200", "0.0"), ("1.60", "2.8", "1600", "0.3"))
+
+
+def photo_datetime(index, per_day=0, total=0):
+    today = TODAY
+    if per_day:
+        day = today - timedelta(days=(total - 1 - index) // per_day)
+        return (day + timedelta(hours=8, seconds=index % per_day)).strftime("%Y-%m-%dT%H:%M:%S")
+    first, ago, hour = next(d for d in DAY_STARTS if index >= d[0])
+    taken = today - timedelta(days=ago) + timedelta(hours=hour, minutes=(index - first) * 7)
+    if index >= 40:  # keeps big batches inside the day
+        taken = today + timedelta(hours=18, seconds=index)
+    return taken.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def exposure(index):
+    tv, av, sv, xv = EXPOSURES[index % len(EXPOSURES)]
+    return {"av": av, "tv": tv, "sv": sv, "xv": xv}
 
 
 def name_payload(folder, file):
@@ -74,7 +95,7 @@ def pad_plan(src_len, first_payload_len, target):
 
 
 def stream_padded_body(
-    sock, src_path, src_len, p0, extra_first, seg_lens, limit=None
+    sock, src_path, src_len, p0, extra_first, seg_lens, limit=None, rate=0
 ):
     """Stream SOI + COM padding + the source JPEG tail.
 
@@ -82,6 +103,15 @@ def stream_padded_body(
     after that many body bytes. Returns the number of bytes sent.
     """
     sent = 0
+    started = time.monotonic()
+
+    def pace(count):
+        # As slow as the camera's Wi-Fi, when asked for. Kept to the clock, because on a busy
+        # Mac each short sleep takes longer than asked, and that adds up.
+        if rate:
+            early = (sent + count) / rate - (time.monotonic() - started)
+            if early > 0:
+                time.sleep(early)
 
     def send_bytes(data):
         nonlocal sent
@@ -106,6 +136,7 @@ def stream_padded_body(
             if limit is not None:
                 n = min(n, limit - sent)
             sock.sendall(FILL_CHUNK[:n])
+            pace(n)
             sent += n
             count -= n
         return True
@@ -303,6 +334,8 @@ class App(object):
 
         self.online = True
         self.new = max(0, args.new)
+        self.per_day = 0
+        self.rate = 0
         self.delay = max(0.0, args.delay)
         self.downloads = {}
         self.downloads_by_size = {"xs": 0, "full": 0}
@@ -360,17 +393,18 @@ class App(object):
         _, _, actual = pad_plan(src_len, len(p0), self.args.size_full)
         return actual
 
+    def taken(self, entry):
+        with self.state_lock:
+            return photo_datetime(entry.index, self.per_day, self.new)
+
     def photo_file_obj(self, entry):
         return {
             "name": entry.file,
             "size": self.full_size(entry),
-            "datetime": photo_datetime(entry.index),
+            "datetime": self.taken(entry),
             "orientation": 1,
             "aspectRatio": "3:2",
-            "av": "2.8",
-            "tv": "1.250",
-            "sv": "200",
-            "xv": "0.0",
+            **exposure(entry.index),
             "gpsInfo": "",
         }
 
@@ -404,6 +438,8 @@ class App(object):
             with self.state_lock:
                 self.online = True
                 self.new = max(0, self.args.new)
+                self.per_day = 0
+                self.rate = 0
                 self.delay = max(0.0, self.args.delay)
                 self.downloads = {}
                 self.downloads_by_size = {"xs": 0, "full": 0}
@@ -428,6 +464,16 @@ class App(object):
                     try:
                         self.new = max(0, int(q["new"][-1]))
                         self._cache_new = None
+                    except ValueError:
+                        pass
+                if "rate" in q:
+                    try:
+                        self.rate = max(0, int(q["rate"][-1]))
+                    except ValueError:
+                        pass
+                if "perDay" in q:
+                    try:
+                        self.per_day = max(0, int(q["perDay"][-1]))
                     except ValueError:
                         pass
                 if "dropAfter" in q:
@@ -524,6 +570,7 @@ class App(object):
                             "writable": True,
                             "format": "jpeg",
                             "numOfPhotos": new,
+                            "remain": 1204,
                         },
                     ],
                 },
@@ -625,13 +672,10 @@ class App(object):
             "dir": entry.folder,
             "file": entry.file,
             "size": actual_full,
-            "datetime": photo_datetime(entry.index),
+            "datetime": self.taken(entry),
             "orientation": 1,
             "aspectRatio": "3:2",
-            "av": "2.8",
-            "tv": "1.250",
-            "sv": "200",
-            "xv": "0.0",
+            **exposure(entry.index),
             "gpsInfo": "",
         }
         return self._send_json(sock, 200, obj)
@@ -671,6 +715,7 @@ class App(object):
             else:
                 plan = "full"
             delay = self.delay
+            rate = self.rate
 
         if plan == "error":
             body = b'{"errCode":500,"errMsg":"Internal Server Error"}'
@@ -709,6 +754,7 @@ class App(object):
             extra_first,
             seg_lens,
             limit,
+            rate,
         )
 
         if plan == "full" and sent == actual:

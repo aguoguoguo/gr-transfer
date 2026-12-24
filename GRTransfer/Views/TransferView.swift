@@ -1,139 +1,167 @@
 import SwiftUI
 import UIKit
 
+/// One transfer, from its first photo to Done.
 struct TransferView: View {
     @Bindable var model: AppModel
 
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
-            if let session = model.session { screen(session) }
-        }
-    }
-
-    @ViewBuilder private func screen(_ session: TransferSession) -> some View {
-        switch session.phase {
-        case .ready, .running, .stopped: running(session)
-        case .done: done(session)
-        case .lost: lost(session)
-        case .cannotSave(let message): cannotSave(session, message)
-        }
-    }
-
-    private func layout<Footer: View>(
-        title: String, paragraph: String, progress: Double? = nil, working: Bool = false,
-        session: TransferSession, @ViewBuilder footer: () -> Footer
-    ) -> some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.system(size: 26, weight: .bold)).tracking(-0.3)
-                    .foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 8).accessibilityAddTraits(.isHeader)
-                if working {
-                    HStack(spacing: 10) { ProgressView().controlSize(.small); paragraphText(paragraph) }
-                } else {
-                    paragraphText(paragraph)
-                }
-                if let progress {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Theme.segbg)
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Theme.accent)
-                                .frame(width: CGFloat(max(0, min(1, progress))) * geo.size.width)
-                        }
-                    }.frame(height: 6).padding(.top, 14).animation(.easeInOut(duration: 0.25), value: progress)
+            if let session = model.session {
+                switch session.phase {
+                case .ready, .running, .stopped: running(session)
+                case .done: done(session)
+                case .lost: lost(session)
+                case .iPhoneFull: full(session)
+                case .cannotSave(let message):
+                    MessageScreen(title: "Couldn’t save to Photos", text: message) {
+                        Button("Try again") { Task { await model.retrySaving() } }.buttonStyle(PrimaryButton())
+                        later
+                    }
                 }
             }
-            .padding(.top, 18).padding(.horizontal, 20).padding(.bottom, 16).frame(maxWidth: .infinity, alignment: .leading)
-            MiniGrid(model: model, photos: session.photos, saved: session.saved)
-            VStack(spacing: 6) { footer() }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
         }
     }
 
-    private func paragraphText(_ text: String) -> some View {
-        Text(text).font(.system(size: 16)).foregroundStyle(Theme.soft).lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    private var later: some View {
+        Button("Keep the rest for later") { model.keepRestForLater() }.buttonStyle(LinkButton()).accessibilityIdentifier("later")
     }
+
+    private func layout(_ title: String, _ text: String, session: TransferSession, working: Bool = false,
+                        @ViewBuilder middle: () -> some View = { EmptyView() }, @ViewBuilder footer: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                BigTitle(title)
+                HStack(spacing: 10) {
+                    if working { ProgressView().controlSize(.small) }
+                    SoftText(text)
+                }
+            }.padding(.horizontal, 20).padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading)
+            middle()
+            MiniGrid(model: model, session: session)
+            VStack(spacing: 4) { footer() }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
+        }
+    }
+
+    // MARK: Going
 
     private func running(_ session: TransferSession) -> some View {
-        let n = session.saved.count, t = session.photos.count, skipped = session.skipped.count
-        let text = session.size == .xs ? "XS. Keep the camera on."
-            : session.bytesLeft.map { "Full size, \(megabytes($0)) left. Keep the camera on." }
-            ?? "Full size. Keep the camera on."
-        return layout(title: "Transferring \(min(n + skipped + 1, t)) of \(t)", paragraph: text,
-                      progress: Double(n + skipped) / Double(max(t, 1)), session: session) {
-            Button("Stop") { model.stopTransfer() }.buttonStyle(LinkButton()).accessibilityIdentifier("stop")
+        VStack(alignment: .leading, spacing: 6) {
+            RoundButton(symbol: "chevron.down", label: "Hide") {
+                model.showsTransfer = false
+                model.tab = .photos
+            }.accessibilityIdentifier("hide").padding(.leading, 12).padding(.top, 2)
+            layout(session.headline, runningText(session), session: session) {
+                ProgressLine(value: session.progress).padding(.horizontal, 20).padding(.bottom, 14)
+                if let photo = session.current { hero(photo, session.fraction) }
+            } footer: {
+                Button("Stop") { model.stopTransfer() }.buttonStyle(LinkButton()).accessibilityIdentifier("stop")
+            }
         }
     }
 
-    private func done(_ session: TransferSession) -> some View {
-        let n = session.saved.count, skipped = session.skipped.count
-        var text = n == 1 ? "It’s in the GR album in Photos." : "They’re in the GR album in Photos."
-        if skipped > 0 { text += " \(skipped) couldn’t be copied and \(skipped == 1 ? "is" : "are") still in the list." }
-        return layout(title: "\(photoCount(n)) saved", paragraph: text, session: session) {
-            Button("Open Photos") { openPhotosApp() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("openPhotos")
-            HStack(spacing: 8) {
-                Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
-                Button("Turn off camera") { Task { await model.turnOffCamera() } }.buttonStyle(LinkButton()).accessibilityIdentifier("turnOff")
+    private func runningText(_ session: TransferSession) -> String {
+        let size: String
+        switch session.size {
+        case .xs: size = "XS."
+        case .full: size = session.bytesLeft.map { "Full size, \(megabytes($0)) left." } ?? "Full size."
+        case nil: size = "XS and Full."
+        }
+        return size + " Keep the app open."
+    }
+
+    /// The photo fills in from the left as it arrives.
+    private func hero(_ photo: CameraPhoto, _ fraction: Double) -> some View {
+        let _ = model.loader.version
+        return Theme.fill.aspectRatio(1.5, contentMode: .fit).overlay {
+            if let image = model.loader.large(photo.id) {
+                Image(uiImage: image).resizable().scaledToFill().opacity(0.22)
+            }
+        }.clipped().overlay {
+            GeometryReader { geo in
+                if let image = model.loader.large(photo.id) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height)
+                        .mask(alignment: .leading) { Rectangle().frame(width: geo.size.width * fraction) }
+                        .animation(.linear(duration: 0.2), value: fraction)
+                }
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).padding(.horizontal, 16)
+        .id(photo.id).accessibilityElement().accessibilityLabel("Photo \(photo.name) on its way")
+    }
+
+    // MARK: The end
+
+    private func done(_ session: TransferSession) -> some View {
+        let n = session.saved.count, failed = session.skipped.count
+        var text = "\(n == 1 ? "It’s" : "They’re") in the \(model.albumName) album in Photos."
+        if n == 0 { text = "" }
+        if failed > 0 { text += " \(photoCount(failed)) couldn’t be copied. Try again on the Transfers page." }
+        return layout("\(photoCount(n)) saved", text.trimmingCharacters(in: .whitespaces), session: session) {
+            Button("Open Photos") { openPhotosApp() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("openPhotos")
+            HStack(spacing: 0) {
+                Button { Task { await model.share(session.photos.filter { session.saved.contains($0.id) }) } } label: {
+                    if model.isPreparingShare { ProgressView() } else { Text("Share") }
+                }.frame(maxWidth: .infinity).disabled(n == 0).accessibilityIdentifier("share")
+                Button("Back to photos") { model.backToPhotos() }.frame(maxWidth: .infinity).accessibilityIdentifier("backToPhotos")
+            }.buttonStyle(LinkButton())
+            if model.isConnected {
+                Button("Turn off camera") { Task { await model.turnOffCamera() } }.buttonStyle(LinkButton()).accessibilityIdentifier("turnOff")
+            }
+        }.padding(.top, 20)
     }
 
     private func lost(_ session: TransferSession) -> some View {
-        let n = session.saved.count, t = session.photos.count
-        var text = "\(n) of \(t) photos saved. Turn the camera back on to transfer the rest."
-        var primary = "Reconnect and transfer \(session.remaining.count)"
+        let savedText = "\(session.saved.count) of \(session.photos.count) photos saved."
+        var text = "\(savedText) Turn the camera back on to transfer the rest."
         var working = false, manual = false, join = false
         switch model.connection {
         case .idle: break
         case .working(let message): text = message; working = true
-        case .manual:
-            text = "\(n) of \(t) photos saved. Turn on the camera’s Wi-Fi, join it in Settings and come back here."
-            primary = "Open Settings"; manual = true
+        case .manual: text = "\(savedText) Turn on the camera’s Wi-Fi, join it in Settings and come back here."; manual = true
         case .failed(_, let message): text = message; join = true
         }
-        return layout(title: "Camera disconnected", paragraph: text, working: working, session: session) {
-            Button(primary) { if manual { openWiFiSettings() } else { model.reconnect() } }
-                .buttonStyle(PrimaryButton()).disabled(working).accessibilityIdentifier("reconnect")
-            HStack(spacing: 8) {
-                if join {
-                    Button("Join the Wi-Fi myself") { model.joinMyself() }.buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
-                }
-                Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
+        return layout("Camera disconnected", text, session: session, working: working) {
+            Button(manual ? "Open Settings" : "Reconnect and transfer \(session.remaining.count)") {
+                if manual { openWiFiSettings() } else { model.reconnect() }
+            }.buttonStyle(PrimaryButton()).disabled(working).accessibilityIdentifier("reconnect")
+            if join {
+                Button("Join the Wi-Fi myself") { model.joinMyself() }.buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
             }
-        }
+            later
+        }.padding(.top, 20)
     }
 
-    private func cannotSave(_ session: TransferSession, _ message: String) -> some View {
-        layout(title: "Couldn’t save to Photos", paragraph: message, session: session) {
-            Button("Try again") { Task { await model.retrySaving() } }.buttonStyle(PrimaryButton())
-            Button("Back to photos") { model.backToPhotos() }.buttonStyle(LinkButton()).accessibilityIdentifier("backToPhotos")
+    private func full(_ session: TransferSession) -> some View {
+        let left = session.remaining
+        let canShrink = left.contains { session.size(of: $0) == .full }
+        return MessageScreen(title: "Your iPhone is full",
+                             text: "\(session.saved.count) of \(session.photos.count) photos saved. Make some space\(canShrink ? ", or send the rest as XS." : " and try again.")") {
+            Button(canShrink ? "Transfer \(left.count) as XS" : "Try again") { Task { await model.retrySaving(asXS: canShrink) } }
+                .buttonStyle(PrimaryButton()).accessibilityIdentifier("asXS")
+            later
         }
     }
 }
 
-/// The transfer's photos, 4 across: 25% opacity until Photos has the photo.
-struct MiniGrid: View {
+/// The transfer's photos, 7 across: faint until Photos has them.
+private struct MiniGrid: View {
     let model: AppModel
-    let photos: [CameraPhoto]
-    let saved: Set<String>
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 4)
+    let session: TransferSession
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
 
     var body: some View {
-        let _ = model.loader.version
         ScrollView {
             LazyVGrid(columns: columns, spacing: 3) {
-                ForEach(photos) { photo in
-                    let done = saved.contains(photo.id)
-                    // An overlay, because a filling picture in a stack would widen the square.
-                    Theme.segbg.aspectRatio(1, contentMode: .fit).overlay {
-                        if let image = model.loader.image(photo.id) {
-                            Image(uiImage: image).resizable().scaledToFill()
-                                .opacity(done ? 1 : 0.25).animation(.easeInOut(duration: 0.3), value: done)
-                        }
-                    }.clipped()
+                ForEach(session.photos) { photo in
+                    let done = session.saved.contains(photo.id)
+                    Color.clear.aspectRatio(1, contentMode: .fit)
+                        .overlay { Thumbnail(model: model, id: photo.id) }
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .opacity(done ? 1 : 0.25).animation(.easeInOut(duration: 0.3), value: done)
                 }
-            }.padding(.horizontal, 20)
+            }.padding(.horizontal, 16).padding(.top, 12)
         }.scrollIndicators(.hidden)
     }
 }

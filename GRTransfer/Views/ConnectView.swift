@@ -1,9 +1,7 @@
 import SwiftUI
 import UIKit
 
-private func rgb(_ hex: UInt32) -> Color {
-    Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-}
+private func rgb(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
 
 struct ConnectView: View {
     @Bindable var model: AppModel
@@ -72,6 +70,7 @@ struct ConnectView: View {
             case .idle:
                 Button("Connect") { model.connect() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("connect")
                 Button("Join the Wi-Fi myself") { model.joinMyself() }.buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
+                browse
             case .working:
                 Button("Cancel") { model.cancelConnecting() }.buttonStyle(LinkButton())
             case .manual:
@@ -80,19 +79,23 @@ struct ConnectView: View {
             case .failed:
                 Button("Try again") { model.connect() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("connect")
                 Button("Join the Wi-Fi myself") { model.joinMyself() }.buttonStyle(LinkButton()).accessibilityIdentifier("joinMyself")
+                browse
             }
         }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10).frame(maxWidth: .infinity)
     }
 
+    /// Photos seen before stay on the iPhone.
+    @ViewBuilder private var browse: some View {
+        if !model.photos.isEmpty {
+            Button("Browse without the camera") { model.browseWithoutCamera() }.buttonStyle(LinkButton()).accessibilityIdentifier("browse")
+        }
+    }
+
     private func title(_ text: String) -> some View {
-        Text(text).font(.system(size: 26, weight: .bold)).tracking(-0.3).foregroundStyle(Theme.ink)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+        BigTitle(text).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
     }
     private func paragraph(_ text: String) -> some View {
-        // A hyphen that keeps "Wi-Fi" on one line.
-        Text(text.replacingOccurrences(of: "Wi-Fi", with: "Wi\u{2011}Fi")).font(.system(size: 16)).foregroundStyle(Theme.soft).lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        SoftText(text).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -103,15 +106,15 @@ struct CameraDrawing: View {
             let scale = min(size.width / 210, size.height / 118)
             context.scaleBy(x: scale, y: scale)
             func paint(_ path: Path, _ hex: UInt32) { context.fill(path, with: .color(rgb(hex))) }
-            paint(Path(CGRect(x: 148, y: 6, width: 24, height: 8)), 0x444444)
-            paint(Path(roundedRect: CGRect(x: 2, y: 12, width: 206, height: 104), cornerRadius: 13), 0x1F2020)
+            paint(Path(CGRect(x: 148, y: 6, width: 24, height: 8)), 0x555555)
+            paint(Path(roundedRect: CGRect(x: 2, y: 12, width: 206, height: 104), cornerRadius: 13), 0x262727)
             var grip = Path()
             grip.move(to: CGPoint(x: 2, y: 26))
             grip.addQuadCurve(to: CGPoint(x: 15, y: 12), control: CGPoint(x: 2, y: 12))
             // Not addLines: that starts a new shape.
             for (x, y) in [(39, 12), (39, 116), (15, 116)] { grip.addLine(to: CGPoint(x: x, y: y)) }
             grip.addQuadCurve(to: CGPoint(x: 2, y: 103), control: CGPoint(x: 2, y: 116))
-            grip.closeSubpath(); paint(grip, 0x303131)
+            grip.closeSubpath(); paint(grip, 0x393A3A)
             let rings: [(CGFloat, UInt32)] = [(43, 0x111111), (36, 0x292A2A), (21, 0x0A0B10), (12, 0x1C2742)]
             for (r, hex) in rings {
                 paint(Path(ellipseIn: CGRect(x: 116 - r, y: 66 - r, width: r * 2, height: r * 2)), hex)

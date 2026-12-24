@@ -3,23 +3,42 @@ import XCTest
 @testable import GRTransfer
 
 /// A camera in memory whose failures the tests control.
-final class StubCamera: CameraAPI, @unchecked Sendable {
+@MainActor
+final class StubCamera: CameraAPI {
     var online = true
     var downloads: [String] = []
+    /// What the camera lists, and everything it was asked for: "info 100RICOH/A.JPG".
+    var list: [CameraPhoto] = []
+    var requests: [String] = []
+    /// Capture times that differ from the usual, to look like another card.
+    var taken: [String: String] = [:]
     /// Called before each download. Throw to make it fail.
     var beforeDownload: ((CameraPhoto) throws -> Void)?
 
     func status(timeout: TimeInterval) async throws -> CameraStatus {
         guard online else { throw URLError(.timedOut) }
-        return CameraStatus(model: "RICOH GR III", battery: 72, firmware: nil)
+        requests.append("status")
+        return CameraStatus(model: "RICOH GR III", battery: 72, firmware: nil, shotsLeft: nil)
     }
-    func photos() async throws -> [CameraPhoto] { [] }
+    func photos() async throws -> [CameraPhoto] {
+        guard online else { throw URLError(.timedOut) }
+        requests.append("list")
+        return list
+    }
     func info(_ photo: CameraPhoto) async throws -> PhotoInfo {
         guard online else { throw URLError(.timedOut) }
-        return PhotoInfo(size: 10_000_000, taken: "day-\(photo.file)", orientation: 1)
+        requests.append("info \(photo.id)")
+        return PhotoInfo(size: 10_000_000, taken: taken[photo.id] ?? "2026-12-\(photo.file.suffix(6).prefix(2))T10:00:00", orientation: 1)
     }
-    func image(_ photo: CameraPhoto, size: ImageSize) async throws -> Data { Data() }
-    func download(_ photo: CameraPhoto, size: ImageSize, to destination: URL) async throws -> Int {
+    func image(_ photo: CameraPhoto, size: ImageSize) async throws -> Data {
+        guard online else { throw URLError(.timedOut) }
+        requests.append("\(size) \(photo.id)")
+        return Self.picture
+    }
+    func download(_ photo: CameraPhoto, size: ImageSize, to destination: URL,
+                  progress: (@Sendable (Double) -> Void)?) async throws -> Int {
+        requests.append("download \(photo.id)")
+        await Task.yield()
         try beforeDownload?(photo)
         guard online else { throw URLError(.networkConnectionLost) }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -27,7 +46,19 @@ final class StubCamera: CameraAPI, @unchecked Sendable {
         downloads.append(photo.id)
         return photo.id.utf8.count
     }
-    func powerOff() async throws {}
+    func powerOff() async throws {
+        requests.append("off")
+        online = false
+    }
+
+    static let picture: Data = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 30, height: 20), format: format).jpegData(withCompressionQuality: 0.5) {
+            UIColor.gray.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 30, height: 20))
+        }
+    }()
 }
 
 @MainActor
@@ -59,6 +90,7 @@ final class TransferTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
             try FileManager.default.removeItem(at: file)
             self?.savedFiles.append(photo.id)
+            return "asset-\(photo.file)"
         }
     }
 
@@ -130,10 +162,10 @@ final class TransferTests: XCTestCase {
         let list = photos(2)
         XCTAssertNil(session(list).bytesLeft)
         let known = TransferSession(photos: list, size: .full, sizes: [list[0].id: 5, list[1].id: 7],
-                                    camera: camera, ledger: ledger) { _, _ in }
+                                    camera: camera, ledger: ledger) { _, _ in nil }
         XCTAssertEqual(known.bytesLeft, 12)
         let xs = TransferSession(photos: list, size: .xs, sizes: [list[0].id: 5, list[1].id: 7],
-                                 camera: camera, ledger: ledger) { _, _ in }
+                                 camera: camera, ledger: ledger) { _, _ in nil }
         XCTAssertNil(xs.bytesLeft)
     }
 

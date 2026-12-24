@@ -253,11 +253,11 @@ class FakeCameraTests(unittest.TestCase):
         self.assertEqual(info["cameraModel"], "RICOH GR III")
         self.assertEqual(info["dir"], "100RICOH")
         self.assertEqual(info["file"], "R0001001.JPG")
-        self.assertEqual(info["datetime"], "2026-12-20T10:00:00")
+        self.assertRegex(info["datetime"], r"^\d{4}-\d\d-\d\dT11:00:00$")
         self.assertEqual(info["orientation"], 1)
         self.assertEqual(info["aspectRatio"], "3:2")
-        self.assertEqual(info["av"], "2.8")
-        self.assertEqual(info["tv"], "1.250")
+        self.assertEqual(info["av"], "5.6")
+        self.assertEqual(info["tv"], "1.500")
         self.assertEqual(info["sv"], "200")
         self.assertEqual(info["xv"], "0.0")
         self.assertEqual(info["gpsInfo"], "")
@@ -302,6 +302,15 @@ class FakeCameraTests(unittest.TestCase):
             self.assertEqual(status, 200)
             seen.add(json.loads(body)["datetime"])
         self.assertEqual(len(seen), 6)
+
+    def test_days(self):
+        control_get(self.ctl, "/set?new=40&perDay=10")
+        days = []
+        for i in range(40):
+            path = "/v1/photos/%s/R%07d.JPG/info" % ("100RICOH" if i < 20 else "101RICOH", 1001 + i)
+            days.append(json.loads(camera_get(self.cam, path)[2])["datetime"][:10])
+        self.assertEqual(days, sorted(days))
+        self.assertEqual([days.count(d) for d in sorted(set(days))], [10, 10, 10, 10])
 
     def test_xs_size_padding_and_uniqueness(self):
         pictures = sorted_pictures()

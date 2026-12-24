@@ -70,6 +70,8 @@ final class FakeCameraBatchTests: XCTestCase {
         XCTAssertEqual(xs.phase, .done)
         XCTAssertEqual(xs.skipped, [])
         XCTAssertEqual(ledger.count, 240)
+        let assets = photos.compactMap { ledger.record(of: $0)?.asset }
+        XCTAssertEqual(PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil).count, 240, "Photos finds each one again")
         XCTAssertEqual(albumCount() - before, 240, "every photo is in the GR album once")
 
         let full = run(Array(photos.prefix(30)), size: .full, ledger: ledger, saver: saver)
@@ -93,6 +95,7 @@ final class FakeCameraBatchTests: XCTestCase {
             let session = TransferSession(photos: photos, size: .xs, camera: client, ledger: ledger,
                                           folder: folder.appending(path: "batch"), checkPause: .milliseconds(200)) { file, _ in
                 sizes.append(try Data(contentsOf: file).count)
+                return nil
             }
             await session.run()
             XCTAssertEqual(session.phase, .done, problem)
@@ -104,7 +107,7 @@ final class FakeCameraBatchTests: XCTestCase {
 
     func testAccessToTheRealAddress() async throws {
         let status = try await client.status(timeout: 5)
-        XCTAssertEqual(status, CameraStatus(model: "RICOH GR III", battery: 72, firmware: "2.20"))
+        XCTAssertEqual(status, CameraStatus(model: "RICOH GR III", battery: 72, firmware: "2.20", shotsLeft: 1204))
         XCTAssertFalse(AppLog.shared.text.contains("fakepass"))
     }
 
