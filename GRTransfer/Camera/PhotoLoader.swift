@@ -130,12 +130,17 @@ final class PhotoLoader {
 
     // MARK: Working with the camera
 
-    /// Leaves the camera to a transfer. Waits for the request in progress to end.
+    /// Leaves the camera to a transfer. The request in progress may finish, because nobody knows how
+    /// the camera takes being cut off. If that takes long, it's cut off after all.
     func pause() async {
         paused = true
-        let running = worker
-        running?.cancel()
-        await running?.value
+        guard let running = worker else { return }
+        let patience = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { running.cancel() }
+        }
+        await running.value
+        patience.cancel()
     }
 
     func resume() {

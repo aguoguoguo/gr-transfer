@@ -4,24 +4,39 @@ Updated 24 December 2026.
 
 ## State
 
-First version, published. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release, so put `[skip ci]` in the message for mocks and notes.
+Version 2 follows `mocks/v2.html`, with the feature list in `mocks/v2-features.md`. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release, so put `[skip ci]` in the message for mocks and notes, and build bigger things on a pull request.
 
-Tested against a pretend camera in the iPhone simulator on GitHub: every screen, a dropout, and 240 XS plus 30 full-size photos in one go. On 24 December Austin installed it and used it with a real GR III: **connecting automatically works, and transferring photos works.** No more detail than that.
+On 24 December Austin used version 1 with a real GR III: **connecting automatically works, and transferring photos works.** Version 2 has only met a pretend camera so far. Bluetooth, Wi-Fi joining and the download order are the same code as in version 1.
 
-Next: `mocks/v2.html` proposes a fuller app, with the feature list in `mocks/v2-features.md`. **Waiting for Austin to approve it. Don't build it before that.**
+Next: live view and remote shutter, as a separate update. Austin approved the idea, and it needs trying on the real camera early.
 
 ## How connecting works
 
 1. **Connect** finds the camera over Bluetooth, wakes it, reads its Wi-Fi name and password, turns its Wi-Fi on, and asks iOS to join.
 2. **Join the Wi-Fi myself** needs neither Bluetooth nor the Wi-Fi joining permission.
 3. During both, the app asks `http://192.168.0.1/v1/props` every couple of seconds and moves on as soon as a Ricoh answers.
+4. New in version 2: once a camera is paired, opening the app does step 1 by itself, quietly. A setting turns that off.
+
+## How the camera is shared
+
+The camera answers one request at a time. `PhotoLoader` asks in order of use: the open photo, what's on screen, then dates and small pictures of everything else. A transfer pauses it completely, so browsing then shows only what's already on the iPhone. Photos picked during a transfer go next.
+
+## What's kept on the iPhone
+
+In Application Support:
+
+- `transferred.jsonl`: every photo that's in Photos. Version 1's lines have no size, so those show "Transferred" without one.
+- `library.json`: favourites, skipped, waiting, failed and history.
+- `catalog/`: the last photo list, details and small pictures (all 160 px ones, the last 400 at 720 px). Not in backups. If a folder's newest known photo turns out to be another picture, everything known about that folder is dropped: it's another card.
 
 ## Not confirmed on real hardware
 
+- Photo details: dates, shutter, aperture, ISO, exposure and "shots left". The field names come from others' notes.
+- How long dates take on a full card, and whether the camera minds being asked for hours of pictures.
 - Waking a camera that is switched off.
 - Full size, large batches, and carrying on after a dropout.
 - Joining the Wi-Fi by hand.
-- Whether portrait photos come out the right way up in the grid. The small pictures are said to be unrotated, so the app turns them using `/info`.
+- Whether portrait photos come out the right way up. The small pictures are said to be unrotated, so the app turns them using `/info`.
 - Transfer speed, and whether iOS keeps the connection when the app leaves the screen.
 
 ## What others found on real cameras
@@ -36,9 +51,9 @@ Read in other projects, not checked by us. Sources are in the README.
 ## Choices worth knowing
 
 - The size next to Transfer shows only for Full, from the camera's own numbers. The camera doesn't say how big an XS copy will be.
-- "Already transferred" goes by folder, file name and capture time, in a file on the phone. Deleting the app forgets it. Deleting a photo from Photos doesn't make it new again, but it can still be selected.
-- Additions to the mock: the connection log button, "Back to photos" on Done, first-time pairing instructions, the join-by-hand steps, and messages when something fails.
+- "Transferred" goes by folder, file name and capture time. Deleting the app forgets it. Deleting a photo from Photos doesn't make it new again, but it can still be selected.
+- Different from the mock: the sort menu is the iPhone's own, "Browse without the camera" only shows when there's something to browse, connecting by itself shows in the Photos banner, waiting photos have a "Transfer" banner once the camera is connected, and waiting photos can be removed.
 
 ## Checking
 
-The workflow puts `Tools/fake_camera.py` at the real camera's address on the build machine and walks through the whole app. The `screenshots` artifact of each run has every screen, the app's log and the fake camera's log.
+The workflow puts `Tools/fake_camera.py` at the real camera's address on the build machine and walks through the whole app. The `screenshots` artifact of each run has every screen in light and dark, the app's log and the fake camera's log.
