@@ -7,13 +7,29 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        await MainActor.run { XCUIDevice.shared.appearance = .light }
+        try look("light")
     }
 
     @discardableResult
     private func control(_ command: String) throws -> [String: Any] {
         let data = try Data(contentsOf: URL(string: "http://127.0.0.1:8099/\(command)")!)
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    /// The test can't switch the simulator itself, so `Tools/appearance_server.py` does.
+    private func look(_ name: String) throws {
+        _ = try Data(contentsOf: URL(string: "http://127.0.0.1:8098/\(name)")!)
+        usleep(1_200_000)
+    }
+
+    /// How bright the screen is just under the status bar, 0...1.
+    private func brightness() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+              let strip = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: 40)),
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+        context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(context.data!.load(as: UInt8.self)) / 255
     }
 
     private func picture(_ name: String, dark: Bool = true) {
@@ -25,11 +41,12 @@ final class WalkthroughTests: XCTestCase {
         }
         shoot(name)
         guard dark else { return }
-        XCUIDevice.shared.appearance = .dark
-        usleep(700_000)
-        shoot(name + " dark")
-        XCUIDevice.shared.appearance = .light
-        usleep(300_000)
+        do {
+            try look("dark")
+            XCTAssertLessThan(brightness(), 0.2, "\(name) isn't dark")
+            shoot(name + " dark")
+            try look("light")
+        } catch { XCTFail("\(error)") }
     }
 
     private func wait(for text: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
@@ -161,6 +178,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(cell(1021).waitForExistence(timeout: 5))
         XCTAssertFalse(cell(1023).exists)
         tap("Show all")
+        app.swipeUp()
         cell(1005).tap()
         wait(for: "Transferred, XS")
         sleep(2)
@@ -350,7 +368,7 @@ final class WalkthroughTests: XCTestCase {
 
         try control("set?new=3000&perDay=150")
         app.launch()
-        button("showAll", says: "All, 3000", 40)
+        button("showAll", says: "All, 3,000", 40)
         sleep(5)
         for _ in 0..<6 { app.swipeUp(velocity: .fast) }
         sleep(4)

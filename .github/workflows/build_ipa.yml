@@ -66,6 +66,7 @@ jobs:
       - name: Walk through every screen
         timeout-minutes: 25
         run: |
+          .venv/bin/python3 Tools/appearance_server.py "$SIM_ID" > /tmp/appearance.log 2>&1 &
           xcodebuild test-without-building \
             -project GRTransfer.xcodeproj -scheme GRTransfer \
             -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \

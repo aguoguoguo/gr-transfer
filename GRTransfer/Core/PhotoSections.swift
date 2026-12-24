@@ -40,10 +40,14 @@ enum CameraDate {
         return String(taken.prefix(10))
     }
 
-    /// "09:41" from "2026-12-24T09:41:00".
-    static func time(_ taken: String?) -> String? {
+    /// "09:41" or "9:41 AM" from "2026-12-24T09:41:00", as the iPhone is set.
+    static func time(_ taken: String?, locale: Locale = .current) -> String? {
         guard let taken, taken.count >= 16 else { return nil }
-        return String(taken.dropFirst(11).prefix(5))
+        let parts = taken.dropFirst(11).prefix(5).split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, let date = days.date(from: DateComponents(year: 2026, hour: parts[0], minute: parts[1])) else { return nil }
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+        style.timeZone = days.timeZone
+        return date.formatted(style)
     }
 
     static func day(_ id: String, short: Bool = false, now: Date = .now) -> String? {

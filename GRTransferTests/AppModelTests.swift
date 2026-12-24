@@ -93,11 +93,10 @@ final class AppModelTests: XCTestCase {
         let model = model()
         await model.launch()
         var during: [String] = []
-        camera.beforeDownload = { [camera] photo in
-            if during.isEmpty, let camera { during = ["started"]; camera.requests = ["download \(photo.id)"] }
-        }
         // Everything a finger can do while photos are going over.
         model.startSelecting(Set(model.newPhotos.map(\.id)))
+        await model.loader.pause()
+        camera.requests = []
         await model.transferSelection()
         model.showsTransfer = false
         while model.isTransferring {
@@ -353,7 +352,8 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(CameraDate.day("2026-12-19", short: true, now: now), "19 Dec")
         XCTAssertEqual(CameraDate.day("2025-12-19", short: true, now: now), "19 Dec 2025")
         XCTAssertNil(CameraDate.dayID("0000-00-00T00:00:00"))
-        XCTAssertEqual(CameraDate.time("2026-12-24T09:41:00"), "09:41")
+        XCTAssertEqual(CameraDate.time("2026-12-24T09:41:00", locale: Locale(identifier: "en_GB")), "09:41")
+        XCTAssertTrue(CameraDate.time("2026-12-24T15:41:00", locale: Locale(identifier: "en_US"))?.hasPrefix("3:41") == true)
     }
 
     func testExposureTexts() {
