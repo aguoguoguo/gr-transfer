@@ -4,7 +4,7 @@ Updated 24 December 2026.
 
 ## State
 
-Version 2 follows `mocks/v2.html`, with the feature list in `mocks/v2-features.md`. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release, so put `[skip ci]` in the message for mocks and notes, and build bigger things on a pull request.
+Version 2 follows `mocks/v2.html`, with the feature list in `mocks/v2-features.md`. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. App changes go through a pull request, which tests them. A push to `main` only builds and releases, without testing.
 
 On 24 December Austin used version 1 with a real GR III: **connecting automatically works, and transferring photos works.** Version 2 has only met a pretend camera so far. Bluetooth, Wi-Fi joining and the download order are the same code as in version 1.
 
@@ -55,5 +55,13 @@ Read in other projects, not checked by us. Sources are in the README.
 - Different from the mock: the sort menu is the iPhone's own, "Browse without the camera" only shows when there's something to browse, connecting by itself shows in the Photos banner, waiting photos have a "Transfer" banner once the camera is connected, and waiting photos can be removed.
 
 ## Checking
+
+Runs take about 25 minutes, so check everything possible on the Mac first, collect every failure from a run, and push one combined fix.
+
+- **Pull request:** fake camera tests, unit tests, the three walkthroughs, the large batch, then the iPhone build. It stops at the first failure, and a newer push stops the older run.
+- **Push to `main`:** builds and releases. Changes to only Markdown, `mocks/` or `docs/` start nothing.
+- **By hand** (Actions, Run workflow): the unit tests, one walkthrough, or a release from `main`. `Tools/seed_walkthrough.sh` sets up a walkthrough that runs alone.
+
+This layout was written on 24 December after version 2's last test run. The test part hasn't run in its new order yet, and neither has the script on a real simulator.
 
 The workflow puts `Tools/fake_camera.py` at the real camera's address on the build machine and walks through the whole app. The `screenshots` artifact of each run has every screen in light and dark, the app's log and the fake camera's log.

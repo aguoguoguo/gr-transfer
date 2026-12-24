@@ -28,4 +28,4 @@ iPhone app (SwiftUI, iOS 17+, Swift 5 mode) that copies JPEGs from a Ricoh GR II
 
 ## Checking
 
-There is no Xcode on Austin's Mac. `Tools/typecheck.sh` type-checks the whole app here in seconds. GitHub Actions builds, tests and photographs every screen. A pull request does all that without releasing; a push to `main` releases.
+There is no Xcode on Austin's Mac. `Tools/typecheck.sh` type-checks the whole app here in seconds. GitHub Actions builds, tests and photographs every screen. A pull request does all that without releasing. A push to `main` releases without testing, so never push app changes straight to it. Runs are slow: check what you can here first, and fix all of a run's failures in one push.

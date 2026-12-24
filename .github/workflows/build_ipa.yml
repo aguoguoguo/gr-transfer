@@ -1,22 +1,42 @@
 name: Build GR Transfer IPA
 
+# A pull request tests everything. A push to main only builds the app and publishes it, because the
+# pull request already tested the same code. Never push untested app code straight to main.
 on:
   workflow_dispatch:
+    inputs:
+      run:
+        description: What to run. "release" needs the main branch.
+        type: choice
+        default: everything
+        options: [everything, unit, test1Photos, test2Transfers, test3Edges, release]
   pull_request:
     branches: [main]
+    paths-ignore: ['**.md', 'mocks/**', 'docs/**']
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'mocks/**', 'docs/**']
 
-permissions:
-  contents: write
+# A newer push to a pull request stops the older run. A release that is running is never stopped. If
+# several wait behind it, only the newest is made, and it has everything.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || (github.event_name == 'push' || inputs.run == 'release') && 'release' || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The run number only ever rises, whatever kind of run it is.
+  MARKETING_VERSION: 2.0.${{ github.run_number }}
+  BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
-  build-and-test:
+  test:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run != 'release')
     runs-on: macos-latest
-    timeout-minutes: 80
+    timeout-minutes: 45
+    permissions:
+      contents: read
     env:
-      MARKETING_VERSION: 2.0.${{ github.run_number }}
-      BUILD_NUMBER: ${{ github.run_number }}
+      RUN: ${{ inputs.run || 'everything' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,30 +82,57 @@ jobs:
           xcrun simctl bootstatus "$SIM_ID" -b
           xcrun simctl status_bar "$SIM_ID" override --time 9:41 || true
 
-      # First, because it answers the Photos question that the large batch needs answered.
+      # Quick ones first. The large batch needs access to Photos, which the walkthrough allows.
+      - name: Unit tests
+        if: env.RUN == 'everything' || env.RUN == 'unit'
+        timeout-minutes: 8
+        run: |
+          xcodebuild test-without-building \
+            -project GRTransfer.xcodeproj -scheme GRTransfer \
+            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
+            -only-testing:GRTransferTests \
+            -skip-testing:GRTransferTests/FakeCameraBatchTests/testLargeBatchWithADropoutKeepsMemoryLow \
+            -resultBundlePath build/unit.xcresult
+          # The walkthrough starts with a new app.
+          xcrun simctl uninstall "$SIM_ID" com.aguoguoguo.GRTransfer
+
+      # One at a time, so the first failure ends the run: each carries on from the one before.
       - name: Walk through every screen
-        timeout-minutes: 40
+        if: env.RUN != 'unit'
+        timeout-minutes: 25
         run: |
           python3 Tools/appearance_server.py "$SIM_ID" > /tmp/appearance.log 2>&1 &
-          xcodebuild test-without-building \
-            -project GRTransfer.xcodeproj -scheme GRTransfer \
-            -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
-            -only-testing:GRTransferUITests -resultBundlePath build/ui.xcresult
+          TESTS="test1Photos test2Transfers test3Edges"
+          if [ "$RUN" != everything ]; then
+            TESTS="$RUN"
+            Tools/seed_walkthrough.sh "$SIM_ID" "$RUN"
+          fi
+          for TEST in $TESTS; do
+            xcodebuild test-without-building \
+              -project GRTransfer.xcodeproj -scheme GRTransfer \
+              -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
+              -only-testing:GRTransferUITests/WalkthroughTests/$TEST -resultBundlePath build/ui-$TEST.xcresult
+          done
 
-      - name: Unit tests, including large batches from the fake camera
-        if: ${{ !cancelled() && env.SIM_ID != '' }}
-        timeout-minutes: 12
+      - name: Large batch from the fake camera
+        if: env.RUN == 'everything'
+        timeout-minutes: 5
         run: |
           xcodebuild test-without-building \
             -project GRTransfer.xcodeproj -scheme GRTransfer \
             -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath DerivedData \
-            -only-testing:GRTransferTests -resultBundlePath build/unit.xcresult
+            -only-testing:GRTransferTests/FakeCameraBatchTests/testLargeBatchWithADropoutKeepsMemoryLow \
+            -resultBundlePath build/batch.xcresult
 
+      # One folder of pictures for each walkthrough.
       - name: Collect screenshots and logs
         if: always()
         run: |
           mkdir -p build/screens
-          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/screens || true
+          for RESULT in build/ui-*.xcresult; do
+            [ -e "$RESULT" ] || continue
+            xcrun xcresulttool export attachments --path "$RESULT" --output-path "build/screens/$(basename "$RESULT" .xcresult)" || true
+          done
           cp /tmp/fake-camera.log build/screens/ || true
           APP_DATA=$(xcrun simctl get_app_container "$SIM_ID" com.aguoguoguo.GRTransfer data) || true
           cp "$APP_DATA/Library/Caches/connection-log.txt" build/screens/ || true
@@ -96,6 +143,35 @@ jobs:
           name: screenshots
           path: build/screens
           retention-days: 14
+
+      # The release build uses other settings, so a pull request checks that it works too.
+      - name: Build iPhone IPA
+        if: env.RUN == 'everything'
+        run: Tools/build-ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        if: env.RUN == 'everything'
+        with:
+          name: GRTransfer-iPhone
+          path: build/GRTransfer.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.run == 'release')
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
       - name: Build iPhone IPA
         run: Tools/build-ipa.sh
@@ -108,7 +184,6 @@ jobs:
           if-no-files-found: error
 
       - name: Publish release and Flarestore source.json
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
