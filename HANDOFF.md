@@ -32,7 +32,7 @@ In Application Support:
 ## Not confirmed on real hardware
 
 - Photo details: dates, shutter, aperture, ISO, exposure and "shots left". The field names come from others' notes.
-- How long dates take on a full card, and whether the camera minds being asked for hours of pictures.
+- How long dates take on a full card, and whether the camera minds being asked for pictures for minutes on end.
 - Waking a camera that is switched off.
 - Full size, large batches, and carrying on after a dropout.
 - Joining the Wi-Fi by hand.
