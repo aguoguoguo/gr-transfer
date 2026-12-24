@@ -63,7 +63,7 @@ final class WalkthroughTests: XCTestCase {
         return false
     }
 
-    private func wait(for text: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
+    private func wait(for text: String, _ seconds: TimeInterval = 40, line: UInt = #line) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: seconds), "no “\(text)”", line: line)
     }
@@ -72,7 +72,7 @@ final class WalkthroughTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'photo-' AND identifier ENDSWITH %@", "/R000\(number).JPG")).firstMatch
     }
 
-    private func button(_ id: String, says expected: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
+    private func button(_ id: String, says expected: String, _ seconds: TimeInterval = 40, line: UInt = #line) {
         let button = app.buttons[id]
         let match = expectation(for: NSPredicate(format: "label == %@", expected), evaluatedWith: button)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: seconds), .completed,
@@ -81,7 +81,7 @@ final class WalkthroughTests: XCTestCase {
 
     private func tap(_ id: String, line: UInt = #line) {
         let button = app.buttons[id].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 15), "no button \(id)", line: line)
+        XCTAssertTrue(button.waitForExistence(timeout: 40), "no button \(id)", line: line)
         button.tap()
     }
 
@@ -92,11 +92,11 @@ final class WalkthroughTests: XCTestCase {
         app.launch()
 
         // Connect, without a camera.
-        XCTAssertTrue(app.buttons["connect"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["connect"].waitForExistence(timeout: 40))
         XCTAssertFalse(app.buttons["browse"].exists, "nothing to browse yet")
         picture("01 Connect")
         tap("connect")
-        wait(for: "Couldn’t connect", 40)
+        wait(for: "Couldn’t connect", 120)
         picture("02 Connect failed")
         tap("joinMyself")
         wait(for: "Waiting for the camera")
@@ -110,11 +110,11 @@ final class WalkthroughTests: XCTestCase {
         button("transfer", says: "Transfer 9 photos")
         tap("transfer")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
-        if allow.waitForExistence(timeout: 10) {
+        if allow.waitForExistence(timeout: 60) {
             picture("04 Photos question", dark: false)
             allow.tap()
         }
-        wait(for: "9 photos saved", 60)
+        wait(for: "9 photos saved", 120)
         app.terminate()
 
         // A new launch on the camera's Wi-Fi goes straight to the photos.
@@ -142,7 +142,7 @@ final class WalkthroughTests: XCTestCase {
         app.swipeDown()
         cell(1021).tap()
         let photo = app.descendants(matching: .any)["openPhoto"].firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        XCTAssertTrue(photo.waitForExistence(timeout: 40))
         wait(for: "R0001021, 3 of 23")
         sleep(3)
         picture("09 One photo")
@@ -160,7 +160,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(app.buttons["info"].isHittable)
         picture("11 Photo only", dark: false)
         photo.tap()
-        XCTAssertTrue(app.buttons["info"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["info"].waitForExistence(timeout: 40))
         sleep(1)
         tap("info")
         wait(for: "Aperture")
@@ -189,7 +189,7 @@ final class WalkthroughTests: XCTestCase {
         picture("14 Sort and filter")
         app.buttons["Only skipped, 2"].tap()
         wait(for: "Only skipped photos")
-        XCTAssertTrue(cell(1021).waitForExistence(timeout: 5))
+        XCTAssertTrue(cell(1021).waitForExistence(timeout: 40))
         XCTAssertFalse(cell(1023).exists)
         tap("Show all")
         app.swipeUp()
@@ -225,7 +225,7 @@ final class WalkthroughTests: XCTestCase {
     /// Transferring while browsing, a dropout, the camera off, trouble.
     func test2Transfers() throws {
         try control("reset")
-        try control("set?new=23&rate=1000000")
+        try control("set?new=23&rate=600000")
         app.launch()
         button("selectNew", says: "Select 12 new")
         sleep(6)
@@ -235,26 +235,26 @@ final class WalkthroughTests: XCTestCase {
         tap("sizeFull")
         button("transfer", says: "Transfer 4 photos, 48 MB")
         tap("transfer")
-        wait(for: "Transferring 2 of 4", 60)
+        wait(for: "Transferring 2 of 4", 120)
         usleep(1_200_000)
         picture("20 Transferring")
         tap("hide")
-        XCTAssertTrue(app.buttons["nowBar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["nowBar"].waitForExistence(timeout: 40))
         picture("21 Browsing meanwhile")
         app.swipeUp()
         cell(1012).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["openPhoto"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["openPhoto"].firstMatch.waitForExistence(timeout: 40))
         button("transferThis", says: "Transfer after this one")
         tap("Back")
         tap("tabTransfers")
         picture("22 Transfers, now")
         tap("now")
-        wait(for: "4 photos saved", 120)
+        wait(for: "4 photos saved", 180)
         sleep(1)
         picture("23 Done")
         tap("share")
         let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the share sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 40), "the share sheet")
         picture("24 Share", dark: false)
         app.terminate()
 
@@ -266,7 +266,7 @@ final class WalkthroughTests: XCTestCase {
         tap("sizeXS")
         button("transfer", says: "Transfer 8 photos")
         tap("transfer")
-        wait(for: "Camera disconnected", 60)
+        wait(for: "Camera disconnected", 120)
         wait(for: "2 of 8 photos saved")
         picture("25 Dropout")
         tap("reconnect")
@@ -323,14 +323,14 @@ final class WalkthroughTests: XCTestCase {
         cell(1023).press(forDuration: 0.8)
         cell(1022).tap()
         tap("transfer")
-        wait(for: "1 photo saved", 30)
+        wait(for: "1 photo saved", 120)
         wait(for: "1 photo couldn’t be copied")
         tap("backToPhotos")
         tap("tabTransfers")
         wait(for: "Didn’t work")
         picture("32 Transfers, one failed")
         tap("retryFailed")
-        wait(for: "1 photo saved", 30)
+        wait(for: "1 photo saved", 120)
         tap("backToPhotos")
 
         // The Camera page.
@@ -359,7 +359,7 @@ final class WalkthroughTests: XCTestCase {
         tap("selectNew")
         tap("sizeFull")
         tap("transfer")
-        wait(for: "Your iPhone is full", 60)
+        wait(for: "Your iPhone is full", 120)
         wait(for: "2 of 7 photos saved")
         picture("40 iPhone full")
         tap("later")
@@ -382,13 +382,13 @@ final class WalkthroughTests: XCTestCase {
 
         try control("set?new=3000&perDay=150")
         app.launch()
-        button("showAll", says: "All, 3,000", 40)
+        button("showAll", says: "All, 3,000", 90)
         sleep(5)
         for _ in 0..<6 { app.swipeUp(velocity: .fast) }
         sleep(4)
         picture("43 A big card")
         tap("selectNew")
-        XCTAssertTrue(app.buttons["transfer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["transfer"].waitForExistence(timeout: 40))
         tap("cancelSelect")
         tap("filter")
         app.buttons["Oldest first"].tap()

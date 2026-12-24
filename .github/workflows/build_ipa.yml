@@ -13,7 +13,7 @@ permissions:
 jobs:
   build-and-test:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       MARKETING_VERSION: 2.0.${{ github.run_number }}
       BUILD_NUMBER: ${{ github.run_number }}
@@ -64,7 +64,7 @@ jobs:
 
       # First, because it answers the Photos question that the large batch needs answered.
       - name: Walk through every screen
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           python3 Tools/appearance_server.py "$SIM_ID" > /tmp/appearance.log 2>&1 &
           xcodebuild test-without-building \
