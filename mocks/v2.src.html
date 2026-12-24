@@ -1,0 +1,282 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GR Transfer, version 2 mock</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--foreground,#111)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+h2{font-size:22px;line-height:1.2;margin:44px 0 4px;letter-spacing:-.01em}
+h3{font-size:16px;line-height:1.3;margin:0}
+.lede,.cap p{margin:2px 0 0;font-size:14px;opacity:.78}
+.tag{display:inline-block;font-size:12px;font-weight:600;line-height:18px;padding:0 7px;border-radius:9px;margin-left:6px;vertical-align:1px;border:1px solid currentColor;opacity:.8}
+.live{display:grid;gap:14px;margin-top:4px}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jump button{min-height:40px;padding:0 13px;border-radius:20px;border:1px solid rgba(128,128,128,.65);font-size:14px}
+.frames{display:grid;gap:34px 24px;margin-top:16px}
+.fr{min-width:0}.cap{margin:0 0 10px}
+.fr,.live>div{max-width:360px;width:100%;margin:0 auto}
+@media(min-width:640px){.live{grid-template-columns:minmax(0,352px) 1fr;gap:28px;align-items:center}.live>div{margin:0;max-width:none}.live .info{order:2}.frames{grid-template-columns:repeat(2,minmax(0,1fr))}.cap{min-height:70px;display:flex;flex-direction:column;justify-content:flex-end}}
+.swipe{display:none}
+@media(max-width:639px){.swipe{display:inline}.frames{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 2px 4px}.frames::-webkit-scrollbar{display:none}.fr{flex:0 0 calc(100% - 26px);max-width:340px;margin:0;scroll-snap-align:start;scroll-margin-left:2px;display:flex;flex-direction:column}.cap{min-height:64px}}
+
+/* the phone */
+.ph{--bg:#fff;--ink:#000;--soft:#6a6a70;--acc:#007aff;--link:#0068d9;--fill:#e9e9ee;--on:#fff;--line:#d8d8dc;--card:#f3f3f6;--selbg:#d9eaff;--glass:rgba(255,255,255,.86);--ok:#1f8a3b;
+position:relative;height:668px;border-radius:40px;overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px rgba(128,128,128,.5);display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:16px;line-height:1.3}
+.ph.dark{--bg:#000;--ink:#fff;--soft:#a0a0a8;--acc:#0a84ff;--link:#4aa8ff;--fill:#2a2a2e;--on:#5b5b61;--line:#333338;--card:#1a1a1d;--selbg:#12365c;--glass:rgba(38,38,42,.88);--ok:#4ccb6b}
+.ph.short{height:392px}.ph.still *{pointer-events:none}
+.st{height:42px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 26px 0;font-size:14px;font-weight:600}
+.st svg{width:24px;height:12px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:140px}.scroll::-webkit-scrollbar{display:none}
+.head{padding:4px 16px 10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.hb{display:flex;gap:8px;align-items:center}
+.rnd{width:44px;height:44px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none}
+.cps{min-height:44px;border-radius:22px;background:var(--fill);padding:0 16px;font-weight:600;font-size:15px;white-space:nowrap}
+.cps.b{background:var(--acc);color:#fff}
+.cam-l{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft);min-height:24px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.dot.off{background:#8e8e93}.dot.new{background:var(--acc)}
+.seg{display:grid;border-radius:11px;padding:3px;background:var(--fill)}
+.seg button{min-height:38px;border-radius:8px;font-size:13px;line-height:1.15;text-align:center;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--on);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg small{color:var(--soft);font-size:12px;font-weight:400}.seg button[aria-pressed=true] small{color:inherit}
+.seg.f{margin:0 16px 8px;grid-template-columns:.8fr 1.75fr 1.4fr}
+.seg.s{grid-template-columns:1fr 1fr}.seg.s button{min-height:44px;font-size:14px}.seg.s small{display:block}
+.day{display:flex;justify-content:space-between;align-items:center;padding:0 16px;min-height:44px;font-weight:600;font-size:17px;width:100%}
+.day span{font-size:14px;color:var(--soft);font-weight:400}.day .lk{font-size:14px;color:var(--link);font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.cell{position:relative;display:block;width:100%;aspect-ratio:1;touch-action:pan-y;overflow:hidden}
+.cell img,.mini img,.strip img,.ths img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cell img{transition:transform .15s}
+.cell.on{background:var(--selbg)}.cell.on img{transform:scale(.86);border-radius:8px}.cell.sk img{opacity:.3}
+.bd{position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.bd svg.i{width:14px;height:14px;stroke-width:3}
+.bd.ring{border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.45)}.on .bd.ring{background:#007aff}
+.bd.tk{background:rgba(0,0,0,.62)}.bd.hr{left:7px;right:auto;background:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}.bd.hr svg{fill:#fff;width:17px;height:17px;stroke-width:1.5}
+.tabs{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;display:flex;padding:4px;border-radius:32px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 0 0 1px rgba(128,128,128,.22),0 6px 22px rgba(0,0,0,.16);z-index:3}
+.tabs button{width:88px;height:52px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;font-weight:500}
+.tabs button[aria-pressed=true]{background:rgba(120,120,128,.18);color:var(--link)}
+.pill{position:absolute;left:50%;transform:translateX(-50%);bottom:88px;min-height:46px;border-radius:23px;padding:0 22px;background:var(--acc);color:#fff;font-weight:600;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.22);z-index:3}
+.nowbar{position:absolute;left:12px;right:12px;bottom:88px;border-radius:18px;padding:8px 12px 8px 8px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 0 0 1px rgba(128,128,128,.22),0 6px 22px rgba(0,0,0,.16);display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;z-index:3}
+.nowbar img{width:40px;height:40px;object-fit:cover;border-radius:10px}.nowbar div{flex:1}
+.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:7px}.bar i{display:block;height:100%;background:var(--acc);transition:width .3s linear}
+.tray{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 24px;display:grid;gap:10px;background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:3}
+.go{min-height:52px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:17px;width:100%;text-align:center;padding:0 10px}
+.go[disabled]{opacity:.35;cursor:default}
+.lk{color:var(--link);min-height:44px;font-size:16px}
+.foot{padding:12px 16px 22px;display:grid;gap:4px;text-align:center;margin-top:auto}.foot .lk{text-align:center}.two{display:grid;grid-template-columns:1fr 1fr}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px 16px}
+.t{margin:0 0 6px;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.p{margin:0 0 10px;color:var(--soft);font-size:16px}
+.cam{width:190px;display:block}
+.menu{position:absolute;right:16px;top:58px;width:248px;border-radius:20px;padding:6px 0;background:var(--bg);box-shadow:0 0 0 1px rgba(128,128,128,.25),0 12px 40px rgba(0,0,0,.28);z-index:6}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 16px}.menu button>:last-child:not(:first-child){margin-left:auto}.menu .n{color:var(--soft);font-size:14px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}.menu .ck{width:20px;color:var(--link)}.menu .ck svg{width:18px;height:18px;stroke-width:2.4}
+/* viewer */
+.vtop{display:flex;align-items:center;justify-content:space-between;padding:2px 12px 8px;gap:8px}
+.vtop div{text-align:center;font-size:15px;font-weight:600;line-height:1.25}.vtop small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:pan-y;display:block;width:100%}
+.track{position:absolute;inset:0}.track img{position:absolute;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.track.mv{transition:transform .2s ease-out}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 16px 4px;font-size:14px}
+.state{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}.state svg.i{width:17px;height:17px;stroke-width:2.6;color:var(--ok)}
+.exp{color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.strip{display:flex;gap:2px;height:44px;margin:5px 0 2px;overflow:hidden;justify-content:center;flex:none}
+.strip button{width:30px;flex:none;opacity:.6}.strip button.c{width:52px;margin:0 5px;opacity:1}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);padding:2px 8px}
+.acts button{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+.acts .y{color:var(--link)}.acts .y.h svg{fill:currentColor}
+.duo{display:grid;grid-template-columns:1fr auto;gap:8px;padding:6px 16px 20px}
+.duo .sz{min-height:52px;border-radius:14px;background:var(--fill);padding:0 16px;font-weight:600;font-size:15px}
+.bare{--bg:#000;--ink:#fff}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;box-shadow:0 0 0 1px rgba(128,128,128,.2),0 -10px 40px rgba(0,0,0,.25);padding:14px 16px 22px;z-index:7}
+.sheet .big{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin:12px 0;padding:12px 0;border-radius:14px;background:var(--card);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}.big small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+.dim{position:absolute;inset:-42px 0 0;background:rgba(0,0,0,.32);z-index:5;width:100%}
+.kv{display:flex;justify-content:space-between;gap:12px;min-height:40px;align-items:center;border-top:1px solid var(--line);font-size:15px}.kv span:first-child{color:var(--soft)}.kv span:last-child{text-align:right}
+/* transfer */
+.hero{position:relative;margin:0 16px;aspect-ratio:3/2;border-radius:14px;overflow:hidden;background:var(--fill);flex:none}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero .a{opacity:.22}.hero .z{clip-path:inset(0 var(--c) 0 0);transition:clip-path .3s linear}
+.msg{padding:6px 20px 14px}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:12px 16px 0}.mini div{aspect-ratio:1;overflow:hidden;border-radius:4px}.mini img{opacity:.25}.mini .ok img{opacity:1}
+/* lists */
+.ls{margin:0 16px 18px;border-radius:16px;background:var(--card);overflow:hidden}
+.ls>*{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 14px;font-size:16px;border-top:1px solid var(--line)}.ls>:first-child{border-top:0}
+.ls .v{margin-left:auto;color:var(--soft);font-size:15px;text-align:right;white-space:nowrap}.ls small{display:block;color:var(--soft);font-size:13px;line-height:1.3}.ls .red{color:#d12f24}.dark .ls .red{color:#ff6b60}
+.lh{padding:0 30px 6px;font-size:14px;color:var(--soft)}
+.ln{padding:0 30px;margin:-10px 0 18px;font-size:13px;color:var(--soft)}
+.sw{margin-left:auto;width:50px;height:30px;border-radius:15px;background:#8e8e93;position:relative;flex:none;transition:background .15s}.sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}.sw.on{background:#2a9d47}.sw.on::after{transform:translateX(20px)}
+.ths{display:flex;flex:none}.ths img{width:40px;height:40px;border-radius:9px;margin-left:-22px;box-shadow:0 0 0 2px var(--card)}.ths img:first-child{margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:0 16px 18px;border-radius:16px;background:var(--card);padding:12px 0;text-align:center;font-weight:600;font-size:18px}.stats small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+/* remote */
+.lv{position:relative;aspect-ratio:3/2;overflow:hidden;margin:auto 0}.lv img{width:100%;height:100%;object-fit:cover}.lv i{position:absolute;left:34%;top:26%;width:52px;height:52px;border:2px solid #5ee07a;border-radius:4px}
+.dials{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 8px}.dials small{display:block;font-size:12px;font-weight:400;color:#a0a0a8}
+.shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 26px 30px}.shoot img{width:50px;height:50px;object-fit:cover;border-radius:10px}.shoot b{width:74px;height:74px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #000,0 0 0 7px #fff}.shoot span{justify-self:end;font-size:13px;text-align:right}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="live"><div class="info"><h3>Try it</h3><p class="lede">This phone works. Tap a photo to open it, swipe sideways, tap twice or pinch to zoom. Hold a photo, or tap Select, then drag across to pick many.</p><div class="jump" id="jump"></div></div><div id="live"></div></div>
+<div id="all"></div>
+<script>
+const IMG=/*PHOTOS*/[];
+const I={};for(const [k,v] of Object.entries({photos:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',down:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M8.3 13l3.7 3.7 3.7-3.7"/>',cam:'<rect x="2.5" y="6.5" width="19" height="13" rx="3"/><circle cx="12.5" cy="13" r="3.8"/><path d="M15 6.5V4.5h4v2"/>',filter:'<path d="M4 7.5h16M7 12h10M10 16.5h4"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',back:'<path d="M14.5 5l-7 7 7 7"/>',heart:'<path d="M12 20C5 15.5 3 12 3 8.8 3 6 5.1 4 7.6 4 9.500 4 11 5 12 6.700 13 5 14.500 4 16.400 4 18.900 4 21 6 21 8.800 21 12 19 15.500 12 20z"/>',skip:'<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/><path d="M4 4l16 16"/>',share:'<path d="M12 15V3.500M8 7l4-3.800L16 7M7 10.500H5V20.500h14V10.500h-2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.400v.1"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',chev:'<path d="M9 5l7 7-7 7"/>',dn:'<path d="M5 9l7 7 7-7"/>'}))I[k]=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`;
+const CAM=`<svg class="cam" viewBox="0 0 210 118" role="img" aria-label="Ricoh GR III"><path d="M148 6h24v8h-24z" fill="#555"/><rect x="2" y="12" width="206" height="104" rx="13" fill="#262727"/><path d="M2 26q0-14 13-14h24v104H15q-13 0-13-13z" fill="#393a3a"/><circle cx="116" cy="66" r="43" fill="#111"/><circle cx="116" cy="66" r="36" fill="#292a2a"/><circle cx="116" cy="66" r="21" fill="#0a0b10"/><circle cx="116" cy="66" r="12" fill="#1c2742"/><circle cx="111" cy="61" r="4" fill="#8794b5"/><text x="180" y="103" fill="#ddd" font-size="15" font-weight="700" font-family="Helvetica" text-anchor="middle">GR</text><circle cx="190" cy="27" r="3" fill="#4aa3ff"/></svg>`;
+const DAYS=['Today','Yesterday','Saturday 19 December'];
+const EXP=[['1/500','f/5.6','200','0.0'],['1/1000','f/8','200','−0.3'],['1/125','f/4','400','−0.7'],['1/250','f/5.6','200','0.0'],['1/60','f/2.8','1600','−0.3']];
+const fresh=()=>IMG.map((src,i)=>({i,src,name:'R0001'+(287-i),day:i<8?0:i<16?1:2,time:i<8?`${16-(i>>1)}:${String(52-i*5).padStart(2,'0')}`:i<16?`${19-(i-8>>1)}:${String(47-(i-8)*4).padStart(2,'0')}`:`11:${58-(i-16)*7}`,exp:EXP[i%5],mb:(9.4+(i*37%50)/10).toFixed(1),got:i<14?null:i%3==1?'Full':'XS',fav:i==2||i==16,skip:false,port:[1,9,17,21].includes(i)}));
+const ph=n=>n+(n==1?' photo':' photos');
+class Phone{
+ constructor(root,o={}){this.live=!!o.live;Object.assign(this,{scr:'photos',tab:'photos',f:'all',old:false,only:null,sel:null,size:'XS',cur:0,off:false,menu:false,info:false,bare:false,job:null,sets:{auto:false,conn:true,off:false},queue:0,sc:0},o);this.P=fresh();if(o.prep)o.prep(this.P);
+  this.el=document.createElement('div');this.el.className='ph'+(o.dark?' dark':'')+(o.short?' short':'')+(this.live?'':' still');if(!this.live){this.el.setAttribute('inert','');this.el.setAttribute('aria-hidden','true')}root.append(this.el);if(this.live)this.wire();this.draw()}
+ get fresh(){return this.P.filter(p=>!p.got&&!p.skip)}
+ list(){let a=this.P.filter(p=>this.only=='skip'?p.skip:this.only=='fav'?p.fav:true).filter(p=>this.f=='all'||(this.f=='new'?!p.got&&(!p.skip||this.only=='skip'):p.got));return this.old?[...a].reverse():a}
+ draw(){const s=this.el.querySelector('.scroll'),k=this.scr+this.f+this.only+this.old,top=s&&this.key==k?s.scrollTop:this.sc,a=this.el.contains(document.activeElement)?document.activeElement.dataset:null;this.key=k;
+  const dark=this.scr=='remote'||this.bare&&this.scr=='view';
+  this.el.innerHTML=`<div style="display:contents" class="${dark?'bare':''}"><div class="st" style="${dark?'background:#000;color:#fff':''}"><span>9:41</span><svg viewBox="0 0 24 12" aria-hidden="true"><rect x=".5" y=".5" width="20" height="11" rx="3.500" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="21.500" y="4" width="1.500" height="4" rx=".7" fill="currentColor" opacity=".5"/></svg></div><div class="scr" style="${dark?'background:#000;color:#fff':''}">${this[this.scr]()}</div></div>`;
+  const n=this.el.querySelector('.scroll');if(n&&top)n.scrollTop=top;
+  if(a&&a.a){const b=[...this.el.querySelectorAll(`[data-a="${a.a}"]`)].find(b=>b.dataset.v==a.v);if(b)b.focus({preventScroll:true})}}
+ tabs(){return `<div class="tabs">${[['photos','Photos'],['down','Transfers'],['cam','Camera']].map(([k,l])=>`<button data-a="tab" data-v="${k}" aria-pressed="${this.scr=={photos:'photos',down:'queueV',cam:'camera'}[k]}">${I[k]}${l}</button>`).join('')}</div>`}
+ now(){const j=this.job;return j&&!j.lost?`<button class="nowbar" data-a="job"><img src="${this.P[j.ids[Math.min(j.n,j.ids.length-1)]].src}" alt=""><div>Transferring ${Math.min(j.n+1,j.ids.length)} of ${j.ids.length}<div class="bar"><i style="width:${(j.n+j.part)/j.ids.length*100}%"></i></div></div></button>`:''}
+ /* connect */
+ connect(){return `<div class="mid"><div style="margin-bottom:26px">${CAM}</div><h4 class="t">Turn on your GR III</h4><p class="p">Keep it near your iPhone. The app wakes its Wi‑Fi and joins it.</p></div><div class="foot"><button class="go" data-a="connect">Connect</button><button class="lk" data-a="hand">Join the Wi‑Fi myself</button><button class="lk" data-a="offline">Browse without the camera</button></div>`}
+ hand(){return `<div class="mid"><h4 class="t">Join the camera’s Wi‑Fi</h4><p class="p">1. On the camera, hold the Movie/Wireless button on its left side until the Wi‑Fi icon shows.</p><p class="p">2. In Settings, Wi‑Fi, pick the network that starts with GR_. The password is on the camera under MENU, E6, Wireless LAN Setting, Communication Info.</p><p class="p">3. Come back here. The app finds the camera by itself.</p><p class="p" style="font-size:14px">Waiting for the camera…</p></div><div class="foot"><button class="go" data-a="connect">Open Settings</button><button class="lk" data-a="home">Cancel</button></div>`}
+ /* photos */
+ cell(p){const on=this.sel&&this.sel.has(p.i);return `<button class="cell ${on?'on':''} ${p.skip?'sk':''}" data-a="cell" data-v="${p.i}" ${this.sel?`aria-pressed="${on}"`:''} aria-label="Photo ${p.name}, ${p.got?'transferred':p.skip?'skipped':'not transferred'}"><img src="${p.src}" alt="">${p.fav?`<span class="bd hr">${I.heart}</span>`:''}${this.sel?`<span class="bd ring">${on?I.check:''}</span>`:p.got&&this.f!='got'?`<span class="bd tk">${I.check}</span>`:''}</button>`}
+ photos(){const L=this.list(),nw=this.fresh.length,g=[];for(const p of L){const d=g.at(-1);d&&d.d==p.day?d.a.push(p):g.push({d:p.day,a:[p]})}
+  const all=this.sel&&this.fresh.every(p=>this.sel.has(p.i));
+  const head=this.sel?`<div class="head"><div><h4 class="h1">${this.sel.size?this.sel.size+' selected':'Select photos'}</h4><button class="lk" data-a="allnew" style="min-height:30px;font-size:15px">${all?'Clear all':`Select all ${nw} not transferred`}</button></div><button class="cps" data-a="cancel">Cancel</button></div>`
+  :`<div class="head"><div><h4 class="h1">Photos</h4><button class="cam-l" data-a="tab" data-v="cam"><span class="dot ${this.off?'off':''}"></span>${this.off?'Camera off':'GR III, 72%'}</button></div><div class="hb"><button class="rnd" data-a="menu" aria-label="Sort and filter">${I.filter}</button><button class="cps" data-a="select">Select</button></div></div>`;
+  const cnt={all:this.P.length,new:nw,got:this.P.filter(p=>p.got).length};
+  const seg=`<div class="seg f" role="group" aria-label="Show">${[['all','All'],['new','Not transferred'],['got','Transferred']].map(([k,l])=>`<button data-a="f" data-v="${k}" aria-pressed="${this.f==k}">${l} <small>${cnt[k]}</small></button>`).join('')}</div>`;
+  const offb=this.off&&!this.sel?`<div class="ls" style="margin-bottom:6px"><div><div>Small copies from 14:02<small>Pick now, transfer when it’s connected.</small></div><button class="cps b" data-a="connect" style="margin-left:auto">Connect</button></div></div>`:'';
+  const only=this.only?`<div class="day" style="font-size:15px;font-weight:400">Only ${this.only=='fav'?'favourites':'skipped photos'}<button class="lk" data-a="only" data-v="">Show all</button></div>`:'';
+  const empty=this.f=='new'?`<div class="mid" style="text-align:center;padding-top:70px"><h4 class="t" style="font-size:22px">You’re up to date</h4><p class="p">Everything on the camera is transferred or skipped.</p></div>`:`<div class="mid" style="text-align:center;padding-top:70px"><p class="p">No photos here.</p></div>`;
+  return head+seg+offb+only+`<div class="scroll" style="${this.sel?'padding-bottom:160px':''}">${g.map(d=>{const da=this.sel&&d.a.every(p=>this.sel.has(p.i));return `<div class="day">${DAYS[d.d]}${this.sel?`<button class="lk" data-a="day" data-v="${d.d}">${da?'Clear':'Select'}</button>`:`<span>${d.a.length}</span>`}</div><div class="grid">${d.a.map(p=>this.cell(p)).join('')}</div>`}).join('')||empty}</div>`
+  +(this.sel?this.tray():(this.job?this.now():this.f!='got'&&nw&&!this.only?`<button class="pill" data-a="picknew">Select ${nw} new</button>`:'')+this.tabs())+(this.menu?this.menuV():'')}
+ tray(){const n=this.sel.size,mb=[...this.sel].reduce((a,i)=>a+ +this.P[i].mb,0);return `<div class="tray"><div class="seg s" role="group" aria-label="Photo size">${[['XS','1920 × 1280'],['Full','6000 × 4000']].map(([a,b])=>`<button data-a="size" data-v="${a}" aria-pressed="${this.size==a}">${a}<small>${b}</small></button>`).join('')}</div><button class="go" data-a="send" ${n?'':'disabled'}>${!n?'Select photos to transfer':this.off?`Transfer ${n} when connected`:`Transfer ${ph(n)}${this.size=='Full'?`, ${Math.round(mb)} MB`:''}`}</button></div>`}
+ menuV(){const c=b=>`<span class="ck">${b?I.check:''}</span>`,sk=this.P.filter(p=>p.skip).length;return `<button class="dim" data-a="menu" aria-label="Close menu" style="background:none"></button><div class="menu"><button data-a="old" data-v="">${c(!this.old)}Newest first</button><button data-a="old" data-v="1">${c(this.old)}Oldest first</button><hr><button data-a="only" data-v="">${c(!this.only)}All photos</button><button data-a="only" data-v="fav">${c(this.only=='fav')}Only favourites<span class="n">${this.P.filter(p=>p.fav).length}</span></button><button data-a="only" data-v="skip">${c(this.only=='skip')}Only skipped<span class="n">${sk}</span></button></div>`}
+ /* one photo */
+ view(){const L=this.list(),at=Math.max(0,L.findIndex(p=>p.i==this.cur)),p=L[at]||this.P[this.cur],near=[L[at-1],p,L[at+1]];
+  const stage=`<div class="stage" data-stage><div class="track">${near.map((q,k)=>q?`<img class="${k==1?'m':''}" src="${q.src}" alt="${k==1?'Photo '+q.name:''}" style="left:${(k-1)*100}%">`:'').join('')}</div></div>`;
+  if(this.bare)return `<div style="height:40px"></div>${stage}<div style="height:64px"></div>`;
+  const pick=this.picked&&this.picked.has(p.i);
+  return `<div class="vtop"><button class="rnd" data-a="close" aria-label="Back">${I.back}</button><div>${p.day==2?'19 Dec':DAYS[p.day]} ${p.time}<small>${p.name}, ${at+1} of ${L.length}</small></div><button class="cps ${pick?'b':''}" data-a="pick" style="padding:0 13px">${pick?'Selected':'Select'}</button></div>${stage}
+  <div class="line"><span class="state">${p.got?I.check+'Transferred, '+p.got:p.skip?'<span class="dot off"></span>Skipped':'<span class="dot new"></span>Not transferred'}</span><span class="exp">${p.exp[0]}&ensp;${p.exp[1]}&ensp;ISO ${p.exp[2]}</span></div>
+  <div class="strip">${[-4,-3,-2,-1,0,1,2,3,4].map(k=>L[at+k]?`<button class="${k?'':'c'}" data-a="to" data-v="${L[at+k].i}" aria-label="Show ${L[at+k].name}"><img src="${L[at+k].src}" alt=""></button>`:`<span style="width:30px;flex:none"></span>`).join('')}</div>
+  <div class="acts"><button data-a="fav" aria-pressed="${p.fav}" class="${p.fav?'y h':''}">${I.heart}Favourite</button>${p.got?`<button data-a="photosapp">${I.photos}In Photos</button>`:`<button data-a="skip" aria-pressed="${p.skip}" class="${p.skip?'y':''}">${I.skip}${p.skip?'Skipped':'Skip'}</button>`}<button data-a="share">${I.share}Share</button><button data-a="info">${I.info}Info</button></div>
+  <div class="duo">${p.got=='Full'?`<button class="go" style="grid-column:1/3;background:var(--fill);color:var(--ink)" data-a="photosapp">Open Photos</button>`:p.got=='XS'?`<button class="go" style="grid-column:1/3" data-a="full">Get the Full size too, ${p.mb} MB</button>`:`<button class="go" data-a="one">${this.picked&&this.picked.size?`Transfer ${this.picked.size} selected`:this.off?'Transfer when connected':'Transfer this photo'}</button><button class="sz" data-a="flip" aria-label="Size: ${this.size}. Tap to change">${this.size}</button>`}</div>${this.info?this.infoV(p):''}${this.note?`<button class="dim" data-a="note" aria-label="Close"></button><div class="sheet"><h4 class="t" style="font-size:20px">${this.note[0]}</h4><p class="p">${this.note[1]}</p><button class="go" data-a="note">OK</button></div>`:''}`}
+ infoV(p){const [tv,av,iso,ev]=p.exp;return `<button class="dim" data-a="info" aria-label="Close info"></button><div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center"><h4 class="t" style="font-size:20px;margin:0">${p.name}.JPG</h4><button class="rnd" data-a="info" aria-label="Close">${I.x}</button></div><div class="big"><div>${tv}<small>Shutter</small></div><div>${av}<small>Aperture</small></div><div>${iso}<small>ISO</small></div><div>${ev}<small>Exposure</small></div></div>${[['Taken',`${p.day==2?'19 Dec':DAYS[p.day]}, ${p.time}`],['Size',`${p.port?'4000 × 6000':'6000 × 4000'}, ${p.mb} MB`],['Camera','RICOH GR III'],['Folder','100RICOH'],['On this iPhone',p.got?p.got+', in the GR album':'Not transferred']].map(([a,b])=>`<div class="kv"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`}
+ /* transfer */
+ mini(){const j=this.job;return `<div class="mini">${j.ids.map((i,k)=>`<div class="${k<j.n?'ok':''}"><img src="${this.P[i].src}" alt=""></div>`).join('')}</div>`}
+ send(){const j=this.job,t=j.ids.length,p=this.P[j.ids[Math.min(j.n,t-1)]],left=j.ids.slice(j.n).reduce((a,i)=>a+ +this.P[i].mb,0);
+  return `<div class="vtop" style="padding-bottom:0"><button class="rnd" data-a="hide" aria-label="Hide">${I.dn}</button></div><div class="msg"><h4 class="t">Transferring ${Math.min(j.n+1,t)} of ${t}</h4><p class="p" style="margin:0">${j.size=='Full'?`Full size, ${Math.round(left)} MB left.`:'XS.'} Keep the app open.</p><div class="bar" style="margin-top:12px"><i style="width:${(j.n+j.part)/t*100}%"></i></div></div><div class="hero" style="--c:${100-j.part*100}%"><img class="a" src="${p.src}" alt=""><img class="z" src="${p.src}" alt=""></div>${this.mini()}<div class="foot"><button class="lk" data-a="stop">Stop</button></div>`}
+ lost(){const j=this.job,t=j.ids.length;return `<div class="msg" style="padding-top:20px"><h4 class="t">Camera disconnected</h4><p class="p" style="margin:0">${j.n} of ${t} photos saved. Turn the camera back on to transfer the rest.</p></div>${this.mini()}<div class="foot"><button class="go" data-a="resume">Reconnect and transfer ${t-j.n}</button><button class="lk" data-a="later">Keep the rest for later</button></div>`}
+ done(){const j=this.job,t=j.ids.length;return `<div class="msg" style="padding-top:20px"><h4 class="t">${ph(t)} saved</h4><p class="p" style="margin:0">${t==1?'It’s':'They’re'} in the GR album in Photos.</p></div>${this.mini()}<div class="foot"><button class="go" data-a="photosapp">Open Photos</button><div class="two"><button class="lk" data-a="share">Share</button><button class="lk" data-a="finish">Back to photos</button></div><button class="lk" data-a="turnoff">Turn off camera</button></div>`}
+ queueV(){const th=(...a)=>`<span class="ths">${a.map(i=>`<img src="${this.P[i].src}" alt="">`).join('')}</span>`;const H=this.hist||[];return `<div class="head"><h4 class="h1">Transfers</h4></div><div class="scroll">${this.job&&!this.job.lost?`<div class="lh">Now</div><div class="ls"><button data-a="job">${th(this.job.ids[Math.min(this.job.n,this.job.ids.length-1)])}<div style="flex:1">Transferring ${Math.min(this.job.n+1,this.job.ids.length)} of ${this.job.ids.length}<div class="bar"><i style="width:${(this.job.n+this.job.part)/this.job.ids.length*100}%"></i></div></div></button></div>`:''}${this.queue?`<div class="lh">Waiting for the camera</div><div class="ls"><div>${th(3,5,6)}<div>${ph(this.queue)}, XS<small>Start when it connects</small></div></div><button class="lk" style="justify-content:center" data-a="connect">Connect and transfer</button></div>`:''}<div class="lh">Saved</div><div class="ls">${H.map(h=>`<button data-a="hist">${th(...h.ids.slice(0,3))}<div>${ph(h.ids.length)}, ${h.size}<small>Just now</small></div></button>`).join('')}<button data-a="hist">${th(14,15)}<div>2 photos, XS<small>Yesterday, 20:14</small></div></button><button data-a="hist">${th(16,17,18)}<div>6 photos, XS and Full<small>Saturday 19 December, 12:30</small></div></button></div>${this.fail?`<div class="lh">Didn’t work</div><div class="ls"><div>${th(11)}<div>1 photo<small>The camera sent it broken, twice</small></div><button class="lk" style="margin-left:auto;white-space:nowrap" data-a="retry">Try again</button></div></div>`:''}</div>${this.tabs()}`}
+ camera(){const s=this.sets,sw=(k,l,n)=>`<button data-a="set" data-v="${k}" role="switch" aria-checked="${s[k]}"><div>${l}${n?`<small>${n}</small>`:''}</div><span class="sw ${s[k]?'on':''}"></span></button>`;
+  return `<div class="head"><h4 class="h1">Camera</h4></div><div class="scroll" data-cam><div style="padding:2px 16px 16px;display:flex;gap:16px;align-items:center"><div style="width:128px;flex:none">${CAM.replace('class="cam"','style="width:128px;display:block"')}</div><div style="font-weight:600;font-size:18px">GR III<div class="cam-l"><span class="dot ${this.off?'off':''}"></span>${this.off?'Off':'Connected'}</div></div></div>
+  ${this.off?`<div style="padding:0 16px 18px"><button class="go" data-a="connect">Connect</button></div>`:`<div class="stats"><div>72%<small>Battery</small></div><div>1,204<small>Shots left</small></div><div>2.20<small>Firmware</small></div></div><div class="ls"><button data-a="remote"><div>Take photos from here<small>Live view and shutter</small></div><span class="v">${I.chev}</span></button><button data-a="turnoff" class="lk" style="font-size:16px">Turn off camera</button></div>`}
+  <div class="lh">Transfers</div><div class="ls"><button data-a="flip">Usual size<span class="v">${this.size}</span></button><div>Album in Photos<span class="v">GR</span></div>${sw('auto','Transfer new photos when connected')}${sw('off','Turn off the camera when finished')}</div>
+  <div class="lh">Connecting</div><div class="ls">${sw('conn','Connect when I open the app')}<button data-a="hand">Join the Wi‑Fi myself<span class="v">${I.chev}</span></button><div>Connection log<span class="v">${I.chev}</span></div></div></div>${this.tabs()}`}
+ remote(){return `<div class="vtop"><button class="rnd" style="background:#2a2a2e" data-a="tab" data-v="cam" aria-label="Close">${I.x}</button><div>Live view</div><div style="width:44px;font-size:13px">72%</div></div><div class="lv"><img src="${this.P[4].src}" alt="Live view"><i></i></div><div class="dials"><div>1/250<small>Shutter</small></div><div>f/5.6<small>Aperture</small></div><div>400<small>ISO</small></div><div>0.0<small>Exposure</small></div></div><div class="shoot"><img src="${this.P[0].src}" alt="Last shot"><b role="img" aria-label="Shutter"></b><span>Timer<br>2 s</span></div>`}
+ denied(){return `<div class="mid"><h4 class="t">GR Transfer can’t save to Photos</h4><p class="p">Allow full access in Settings, so it can make the GR album and put your photos in it.</p></div><div class="foot"><button class="go">Open Settings</button><button class="lk">Not now</button></div>`}
+ full(){return `<div class="mid"><h4 class="t">Your iPhone is full</h4><p class="p">9 of 14 photos saved. Make some space, or send the rest as XS.</p></div><div class="foot"><button class="go">Transfer 5 as XS</button><button class="lk">Keep the rest for later</button></div>`}
+ nocam(){return `<div class="mid"><h4 class="t">Couldn’t find your GR III</h4><p class="p">On the camera, open MENU, E6, Bluetooth Setting and set Action Mode to On anytime.</p></div><div class="foot"><button class="go">Try again</button><button class="lk">Join the Wi‑Fi myself</button></div>`}
+ none(){return `<div class="head"><h4 class="h1">Photos</h4></div><div class="mid" style="text-align:center"><h4 class="t" style="font-size:22px">No JPEGs on the camera</h4><p class="p">RAW files don’t show here. Set the camera to save JPEG or RAW+JPEG.</p></div>${this.tabs()}`}
+ /* moving about */
+ set(o){Object.assign(this,{menu:false,info:false,note:null,bare:false,sc:0},o);this.draw()}
+ start(ids,size=this.size,n=0){if(!ids.length)return;clearInterval(this.tm);if(this.off){this.queue=ids.length;return this.set({scr:'queueV',sel:null,picked:null})}
+  this.set({scr:'send',sel:null,picked:null,job:{ids,size,n,part:0}});
+  this.tm=setInterval(()=>{const j=this.job;j.part+=.34;if(j.part>=1){const p=this.P[j.ids[j.n]];p.got=j.size;p.skip=false;j.n++;j.part=0}
+   if(j.n>=j.ids.length){clearInterval(this.tm);(this.hist||(this.hist=[])).unshift(j);if(this.scr=='send')this.set({scr:'done'});else{this.job=null;if(this.scr=='photos'||this.scr=='queueV')this.draw()}}
+   else if(this.scr=='send'){const t=j.ids.length;if(j.part==0)this.draw();else{this.el.querySelector('.bar i').style.width=(j.n+j.part)/t*100+'%';this.el.querySelector('.hero').style.setProperty('--c',100-j.part*100+'%')}}
+   else{const b=this.el.querySelector('.nowbar .bar i,.ls .bar i');if(b){if(j.part==0)this.draw();else b.style.width=(j.n+j.part)/j.ids.length*100+'%'}}},170)}
+ jump(k){clearInterval(this.tm);const go=o=>this.set({off:false,sel:null,picked:null,job:null,only:null,f:'all',...o});
+  if(k=='connect')go({scr:'connect'});if(k=='photos'){this.P=fresh();go({scr:'photos',hist:null,queue:0})}if(k=='view')go({scr:'view',cur:2});if(k=='offline')go({scr:'photos',off:true});if(k=='camera')go({scr:'camera'});if(k=='queueV')go({scr:'queueV',fail:true});
+  if(k=='lost'){this.P=fresh();const ids=[...Array(14).keys()];ids.slice(0,9).forEach(i=>this.P[i].got='XS');go({scr:'lost',job:{ids,size:'XS',n:9,part:0,lost:true}})}}
+ act(a,v){const p=this.P[this.cur];switch(a){
+  case'connect':this.set({off:false,scr:'photos'});if(this.queue){const q=this.fresh.slice(0,this.queue).map(p=>p.i);this.queue=0;this.start(q)}else if(this.sets.auto)this.start(this.fresh.map(p=>p.i));break;
+  case'hand':this.set({scr:'hand'});break;case'home':this.set({scr:'connect'});break;case'offline':this.set({off:true,scr:'photos'});break;
+  case'tab':this.set({scr:{photos:'photos',down:'queueV',cam:'camera'}[v]});break;
+  case'f':this.set({f:v});break;case'menu':this.menu=!this.menu;this.draw();break;case'old':this.set({old:!!v});break;case'only':this.set({only:v||null});break;
+  case'select':this.set({sel:new Set});break;case'cancel':this.sel=null;this.draw();break;case'picknew':this.sel=new Set(this.fresh.map(p=>p.i));this.draw();break;
+  case'allnew':{const all=this.fresh.every(p=>this.sel.has(p.i));if(all)this.sel.clear();else this.fresh.forEach(p=>this.sel.add(p.i));this.draw();break}
+  case'day':{const d=this.list().filter(p=>p.day==v),all=d.every(p=>this.sel.has(p.i));d.forEach(p=>all?this.sel.delete(p.i):this.sel.add(p.i));this.draw();break}
+  case'cell':if(this.sel){this.sel.has(+v)?this.sel.delete(+v):this.sel.add(+v);this.draw()}else{this.keep=this.el.querySelector('.scroll').scrollTop;this.set({scr:'view',cur:+v})}break;
+  case'size':this.size=v;this.draw();break;case'flip':this.size=this.size=='XS'?'Full':'XS';this.draw();break;
+  case'send':this.start([...this.sel].sort((a,b)=>a-b));break;
+  case'close':{const k=this.picked&&this.picked.size?this.picked:null;this.set({scr:'photos',sel:k,picked:null,sc:this.keep||0});break}
+  case'pick':this.picked=this.picked||new Set;this.picked.has(this.cur)?this.picked.delete(this.cur):this.picked.add(this.cur);this.draw();break;
+  case'to':this.cur=+v;this.draw();break;case'fav':p.fav=!p.fav;this.draw();break;
+  case'skip':{const L=this.list(),k=L.findIndex(q=>q.i==this.cur);p.skip=!p.skip;if(p.skip){const q=L[k+1]||L[k-1];if(q)this.cur=q.i;else return this.set({scr:'photos'})}this.draw();break}
+  case'info':this.info=!this.info;this.draw();break;case'note':this.note=null;this.draw();break;
+  case'share':if(this.scr!='view')break;this.note=['Share sheet',p.got?'Opens the normal iPhone share sheet with the transferred photo.':'Gets an XS copy from the camera first, then opens the normal iPhone share sheet.'];this.draw();break;
+  case'photosapp':if(this.scr!='view')break;this.note=['Photos opens','iOS lets an app open Photos, but not jump to one photo. It’s in the GR album.'];this.draw();break;
+  case'one':this.start(this.picked&&this.picked.size?[...this.picked].sort((a,b)=>a-b):[this.cur]);break;case'full':this.start([this.cur],'Full');break;
+  case'hide':this.set({scr:'photos'});break;case'job':this.set({scr:'send'});break;case'stop':clearInterval(this.tm);this.set({scr:'photos',job:null});break;
+  case'resume':this.start(this.job.ids,this.job.size,this.job.n);break;case'later':this.queue=this.job.ids.length-this.job.n;this.set({scr:'queueV',job:null,off:true});break;
+  case'finish':this.set({scr:'photos',job:null});break;case'turnoff':clearInterval(this.tm);this.set({scr:'photos',job:null,off:true});break;
+  case'hist':this.set({scr:'photos',f:'got'});break;case'retry':this.fail=false;this.start([11]);break;case'set':this.sets[v]=!this.sets[v];this.draw();break;case'remote':this.set({scr:'remote'});break}}
+ wire(){const el=this.el;let d=null,skipClick=false,pts=new Map,z={s:1,x:0,y:0},pin=null,tapT=0,tapTm;
+  const img=()=>el.querySelector(".track .m"),apply=()=>{const m=img();if(m)m.style.transform=z.s>1?`translate(${z.x}px,${z.y}px) scale(${z.s})`:'';const s=el.querySelector('.stage');if(s)s.style.touchAction=z.s>1?'none':'pan-y'},reset=()=>{z={s:1,x:0,y:0};apply()};
+  const range=e=>{const c=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(!c||!el.contains(c))return;const ids=this.list().map(p=>p.i),a=ids.indexOf(d.i),b=ids.indexOf(+c.dataset.v);this.sel=new Set(d.base);for(let k=Math.min(a,b);k<=Math.max(a,b);k++)d.add?this.sel.add(ids[k]):this.sel.delete(ids[k]);this.draw()};
+  // Two fingers, or one on a zoomed photo, belong to the photo. Everything else may scroll the page.
+  for(const k of ['touchstart','touchmove'])el.addEventListener(k,e=>{if(e.target.closest('[data-stage]')&&(e.touches.length>1||z.s>1)&&e.cancelable)e.preventDefault()},{passive:false});
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('pointerdown',e=>{skipClick=false;pts.set(e.pointerId,e);const c=e.target.closest('.cell'),s=e.target.closest('[data-stage]');
+   if(s){s.setPointerCapture(e.pointerId);if(pts.size==2){const [a,b]=[...pts.values()];pin={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s:z.s};d=null}else d={stage:s,x:e.clientX,y:e.clientY,zx:z.x,zy:z.y,dx:0,dy:0}}
+   else if(c){const i=+c.dataset.v;d={i,x:e.clientX,y:e.clientY,go:false,add:!this.sel||!this.sel.has(i),base:new Set(this.sel||[])};if(!this.sel)d.t=setTimeout(()=>{if(d&&!d.go){d.go=true;skipClick=true;this.keep=el.querySelector('.scroll').scrollTop;this.sel=new Set([i]);d.base=new Set;d.add=true;this.draw()}},420)}});
+  addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,e);
+   if(pin&&pts.size==2){const [a,b]=[...pts.values()];z.s=Math.min(5,Math.max(1,pin.s*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pin.d));if(z.s==1)z.x=z.y=0;apply();return}
+   if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+   if(d.stage){d.dx=dx;d.dy=dy;if(z.s>1){z.x=d.zx+dx;z.y=d.zy+dy;apply()}else{const t=el.querySelector('.track');if(t)t.style.transform=`translateX(${dx}px)`}return}
+   if(!d.go){if(Math.abs(dy)>10&&!this.sel||Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)){clearTimeout(d.t);d=null;return}if(!this.sel){if(Math.abs(dx)>10){clearTimeout(d.t);d=null}return}if(Math.abs(dx)<10)return;d.go=true}
+   range(e)});
+  const end=e=>{pts.delete(e.pointerId);if(pin){if(pts.size<2)pin=null;d=null;return}if(!d)return;clearTimeout(d.t);const q=d;d=null;
+   if(!q.stage){if(q.go)skipClick=true;return}
+   if(e.type=='pointercancel'){const t=el.querySelector('.track');if(t)t.style.transform='';return}
+   const moved=Math.hypot(q.dx,q.dy)>8;
+   if(z.s==1&&moved){const L=this.list(),k=L.findIndex(p=>p.i==this.cur),n=q.dx<-45?L[k+1]:q.dx>45?L[k-1]:null,t=el.querySelector('.track');t.classList.add('mv');t.style.transform=n?`translateX(${q.dx<0?-100:100}%)`:'';if(n)setTimeout(()=>{if(this.scr=='view'){this.cur=n.i;this.draw()}},200);return}
+   if(!moved){const now=Date.now();if(now-tapT<300){clearTimeout(tapTm);tapT=0;z.s>1?reset():(z={s:2.5,x:0,y:0},apply())}else{tapT=now;tapTm=setTimeout(()=>{if(z.s==1&&this.scr=='view'){this.bare=!this.bare;this.draw()}},300)}}};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  el.addEventListener('click',e=>{if(skipClick){skipClick=false;return}const b=e.target.closest('[data-a]');if(!b||b.disabled)return;z={s:1,x:0,y:0};this.act(b.dataset.a,b.dataset.v)})}
+}
+const live=new Phone(document.getElementById('live'),{live:true});
+document.getElementById('jump').innerHTML=[['photos','Photos'],['view','One photo'],['connect','Connect'],['lost','Dropout'],['offline','Camera off'],['queueV','Transfers'],['camera','Camera']].map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
+document.getElementById('jump').addEventListener('click',e=>{const k=e.target.dataset.k;if(k)live.jump(k)});
+const job=(n,size,part=0,k=14)=>({ids:[...Array(k).keys()],n,size,part}),got=(n,s)=>P=>P.forEach(p=>{if(p.i<n)p.got=s});
+const S=[
+['Getting connected','Same as today, plus a way in without the camera.',[
+ ['Connect','now','New: photos you’ve already seen stay available when the camera is off.',{scr:'connect'}],
+ ['Join by hand','now','Still there for when Bluetooth or joining fails.',{scr:'hand'}]]],
+['Looking through photos','Tap opens a photo. Hold one, or tap Select, to pick many.',[
+ ['All photos','new','Grouped by day. A tick means it’s already on your iPhone.',{sc:430}],
+ ['Not transferred','new','Only what’s left to deal with.',{f:'new',prep:P=>{P[3].skip=P[6].skip=true}}],
+ ['Transferred','new','Everything you’ve saved from this camera.',{f:'got'}],
+ ['Sort and filter','new','Order, favourites, and photos you skipped.',{menu:true,prep:P=>{P[3].skip=P[6].skip=true}}],
+ ['Select many','new','Drag across to pick a run, tap a day, or take everything not transferred.',{sel:new Set([0,1,2,3,4,5]),size:'Full'}],
+ ['Dark mode','new','Follows your iPhone.',{dark:true}]]],
+['One photo','Swipe for the next, pinch to zoom, transfer from here.',[
+ ['Not transferred','new','Skip hides a photo from your list. It stays on the camera.',{scr:'view',cur:2}],
+ ['Transferred as XS','new','Fetch the Full size later for the ones you like.',{scr:'view',cur:15}],
+ ['Photo info','new','Shutter, aperture, ISO and exposure come from the camera.',{scr:'view',cur:1,info:true}],
+ ['Photo only','new','Tap the photo to hide everything else.',{scr:'view',cur:9,bare:true}]]],
+['Transferring','The photo fills in as it arrives.',[
+ ['Transferring','now','New: hide it and keep browsing. Leaving the app will probably pause it.',{scr:'send',job:job(5,'Full',.62)}],
+ ['Browsing meanwhile','new','Progress stays on screen.',{job:job(5,'Full',.62),prep:got(5,'Full')}],
+ ['Dropout','now','What’s saved stays saved. New: the rest can wait for next time.',{scr:'lost',job:{...job(9,'XS'),lost:true}}],
+ ['Done','now','New: share straight from here.',{scr:'done',job:job(14,'XS')}],
+ ['Transfers','new','What’s waiting, what was saved, what failed.',{scr:'queueV',queue:5,fail:true}],
+ ['Camera off','new','Small copies stay on the iPhone. Pick now, transfer later.',{off:true}]]],
+['The camera','Status, settings and remote shooting.',[
+ ['Camera','new','Battery works today. Shots left still needs testing on your camera.',{scr:'camera'}],
+ ['Settings','new','Automatic transfer only runs while the app is open.',{scr:'camera',sc:215,sets:{auto:true,conn:true,off:false}}],
+ ['Take photos from the iPhone','later','Ricoh’s Image Sync app did this on the GR III. Not tried by us yet.',{scr:'remote'}]]],
+['When something’s wrong','Each one says what to do next.',[
+ ['Nothing left','new','',{f:'new',short:true,prep:got(14,'XS')}],
+ ['No photos','new','',{scr:'none',short:true}],
+ ['Camera not found','now','',{scr:'nocam',short:true}],
+ ['No access to Photos','now','',{scr:'denied',short:true}],
+ ['iPhone full','new','',{scr:'full',short:true}]]]];
+let n=0;const T={now:'Works today',new:'New',later:'Later'};
+document.getElementById('all').innerHTML=S.map(([h,l,f],a)=>`<h2>${h}</h2><p class="lede">${l}<span class="swipe"> Swipe sideways, ${f.length} screens.</span></p><div class="frames">${f.map(([t,k,c],b)=>`<div class="fr"><div class="cap"><h3>${++n}. ${t}<span class="tag">${T[k]}</span></h3>${c?`<p>${c}</p>`:''}</div><div id="s${a}-${b}"></div></div>`).join('')}</div>`).join('');
+S.forEach(([,,f],a)=>f.forEach(([,,,o],b)=>new Phone(document.getElementById(`s${a}-${b}`),o)));
+</script></body></html>

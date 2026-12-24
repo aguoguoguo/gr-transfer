@@ -24,4 +24,4 @@ The camera's protocol was worked out by other people. This app contains none of 
 [gr-photo](https://github.com/jeph/gr-photo),
 [GReat Image Downloader](https://github.com/adriantache/GReat-Image-Downloader).
 
-The sample photos in `mocks/img` are from picsum.photos (Unsplash). Not made by or connected with Ricoh.
+The sample photos in `mocks/img` and `mocks/img2` are from picsum.photos (Unsplash). Not made by or connected with Ricoh.

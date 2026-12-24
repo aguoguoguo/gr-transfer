@@ -4,9 +4,11 @@ Updated 24 December 2026.
 
 ## State
 
-First version, published. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release.
+First version, published. Install it in Flarestore from `https://raw.githubusercontent.com/aguoguoguo/gr-transfer/gh-pages/source.json`. Every push to `main` that passes makes a new release, so put `[skip ci]` in the message for mocks and notes.
 
-Tested against a pretend camera in the iPhone simulator on GitHub: every screen, a dropout, and 240 XS plus 30 full-size photos in one go. The simulator has no Bluetooth and never joins Wi-Fi, so **that code has never run**. **Nothing has been tried on a real GR III or a real iPhone yet.**
+Tested against a pretend camera in the iPhone simulator on GitHub: every screen, a dropout, and 240 XS plus 30 full-size photos in one go. On 24 December Austin installed it and used it with a real GR III: **connecting automatically works, and transferring photos works.** No more detail than that.
+
+Next: `mocks/v2.html` proposes a fuller app, with the feature list in `mocks/v2-features.md`. **Waiting for Austin to approve it. Don't build it before that.**
 
 ## How connecting works
 
@@ -14,10 +16,11 @@ Tested against a pretend camera in the iPhone simulator on GitHub: every screen,
 2. **Join the Wi-Fi myself** needs neither Bluetooth nor the Wi-Fi joining permission.
 3. During both, the app asks `http://192.168.0.1/v1/props` every couple of seconds and moves on as soon as a Ricoh answers.
 
-## Unproven on real hardware
+## Not confirmed on real hardware
 
-- Whether Flarestore keeps the Hotspot Configuration permission. The IPA carries it in an ad-hoc signature. The connection log's first line says whether the installed profile has it.
-- Pairing by 6-digit code from iOS, waking a camera that is off, and the camera's Wi-Fi starting after the Bluetooth write.
+- Waking a camera that is switched off.
+- Full size, large batches, and carrying on after a dropout.
+- Joining the Wi-Fi by hand.
 - Whether portrait photos come out the right way up in the grid. The small pictures are said to be unrotated, so the app turns them using `/info`.
 - Transfer speed, and whether iOS keeps the connection when the app leaves the screen.
 
