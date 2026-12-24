@@ -103,11 +103,15 @@ def stream_padded_body(
     after that many body bytes. Returns the number of bytes sent.
     """
     sent = 0
+    started = time.monotonic()
 
     def pace(count):
-        # As slow as the camera's Wi-Fi, when asked for.
+        # As slow as the camera's Wi-Fi, when asked for. Kept to the clock, because on a busy
+        # Mac each short sleep takes longer than asked, and that adds up.
         if rate:
-            time.sleep(count / rate)
+            early = (sent + count) / rate - (time.monotonic() - started)
+            if early > 0:
+                time.sleep(early)
 
     def send_bytes(data):
         nonlocal sent

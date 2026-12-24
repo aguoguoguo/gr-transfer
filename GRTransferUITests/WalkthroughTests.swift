@@ -235,7 +235,7 @@ final class WalkthroughTests: XCTestCase {
         tap("sizeFull")
         button("transfer", says: "Transfer 4 photos, 48 MB")
         tap("transfer")
-        wait(for: "Transferring 2 of 4", 30)
+        wait(for: "Transferring 2 of 4", 60)
         usleep(1_200_000)
         picture("20 Transferring")
         tap("hide")
