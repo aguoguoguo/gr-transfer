@@ -1,0 +1,44 @@
+{
+  "name": "GR Transfer",
+  "identifier": "com.aguoguoguo.grtransfer.source",
+  "subtitle": "Photos from a Ricoh GR III to your iPhone",
+  "description": "Look through the JPEGs on a Ricoh GR III, pick the ones you want, and copy them to Photos.",
+  "iconURL": "https://raw.githubusercontent.com/aguoguoguo/gr-transfer/main/docs/icon.png",
+  "website": "https://github.com/aguoguoguo/gr-transfer",
+  "tintColor": "#007AFF",
+  "apps": [
+    {
+      "name": "GR Transfer",
+      "bundleIdentifier": "com.aguoguoguo.GRTransfer",
+      "developerName": "Austin Guo",
+      "subtitle": "Photos from a Ricoh GR III to your iPhone",
+      "localizedDescription": "Copies JPEGs from a Ricoh GR III to a GR album in Photos.\n\n- See everything on the camera by day, and what's already transferred\n- Open a photo, zoom, and see its shutter, aperture and ISO\n- Pick many at once, in XS (1920 x 1280) or full size\n- Keep browsing during a transfer, or with the camera off\n- Favourites, skipped photos, sharing, dark mode\n- Carries on with the rest if the connection drops\n- Never deletes or changes photos on the camera\n\nNot made by or connected with Ricoh.",
+      "iconURL": "https://raw.githubusercontent.com/aguoguoguo/gr-transfer/main/docs/icon.png",
+      "tintColor": "#007AFF",
+      "category": "photo-video",
+      "versions": [
+        {
+          "version": "2.0.16",
+          "buildVersion": "16",
+          "date": "2026-12-24T12:37:35Z",
+          "localizedDescription": "Copies JPEGs from a Ricoh GR III to Photos.",
+          "downloadURL": "https://github.com/aguoguoguo/gr-transfer/releases/download/v2.0.16/GRTransfer.ipa",
+          "size": 647849,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.networking.HotspotConfiguration"
+        ],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Bluetooth wakes your Ricoh GR and turns on its Wi-Fi.",
+          "NSLocalNetworkUsageDescription": "Photos are copied from your Ricoh GR over its own Wi-Fi.",
+          "NSPhotoLibraryUsageDescription": "Photos from your camera are saved to an album in Photos.",
+          "NSPhotoLibraryAddUsageDescription": "Photos from your camera are saved to Photos."
+        }
+      }
+    }
+  ],
+  "news": []
+}
