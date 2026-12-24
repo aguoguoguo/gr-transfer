@@ -112,7 +112,7 @@ final class WalkthroughTests: XCTestCase {
         wait(for: "Today, 8 photos")
         picture("05 Photos")
         app.swipeUp()
-        wait(for: "Yesterday, 6 photos")
+        wait(for: ", 9 photos") // the oldest day, at the bottom
         sleep(2)
         picture("06 Photos, further down")
         tap("showNew")

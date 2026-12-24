@@ -352,7 +352,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(CameraDate.day("2026-12-19", short: true, now: now), "19 Dec")
         XCTAssertEqual(CameraDate.day("2025-12-19", short: true, now: now), "19 Dec 2025")
         XCTAssertNil(CameraDate.dayID("0000-00-00T00:00:00"))
-        XCTAssertEqual(CameraDate.time("2026-12-24T09:41:00", locale: Locale(identifier: "en_GB")), "09:41")
+        XCTAssertTrue(["9:41", "09:41"].contains(CameraDate.time("2026-12-24T09:41:00", locale: Locale(identifier: "en_GB")))) // depends on the iOS version
         XCTAssertTrue(CameraDate.time("2026-12-24T15:41:00", locale: Locale(identifier: "en_US"))?.hasPrefix("3:41") == true)
     }
 
