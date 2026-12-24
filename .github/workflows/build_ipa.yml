@@ -13,9 +13,9 @@ permissions:
 jobs:
   build-and-test:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      MARKETING_VERSION: 1.0.${{ github.run_number }}
+      MARKETING_VERSION: 2.0.${{ github.run_number }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
 
       # First, because it answers the Photos question that the large batch needs answered.
       - name: Walk through every screen
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           xcodebuild test-without-building \
             -project GRTransfer.xcodeproj -scheme GRTransfer \

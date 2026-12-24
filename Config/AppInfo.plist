@@ -7,7 +7,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Photos are copied from your Ricoh GR over its own Wi-Fi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos from your camera are saved to an album called GR.</string>
+	<string>Photos from your camera are saved to an album in Photos.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Photos from your camera are saved to Photos.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>

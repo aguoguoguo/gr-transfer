@@ -1,10 +1,14 @@
 import XCTest
 
-/// Uses the app like Austin would, against `Tools/fake_camera.py`, and takes a picture of every screen.
+/// Uses the app like Austin would, against `Tools/fake_camera.py`, and takes a picture of every
+/// screen in light and dark. The tests run in alphabetical order and carry on from each other.
 final class WalkthroughTests: XCTestCase {
     private let app = XCUIApplication()
 
-    override func setUp() async throws { continueAfterFailure = false }
+    override func setUp() async throws {
+        continueAfterFailure = false
+        await MainActor.run { XCUIDevice.shared.appearance = .light }
+    }
 
     @discardableResult
     private func control(_ command: String) throws -> [String: Any] {
@@ -12,57 +16,71 @@ final class WalkthroughTests: XCTestCase {
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
 
-    private func picture(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
+    private func picture(_ name: String, dark: Bool = true) {
+        func shoot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        shoot(name)
+        guard dark else { return }
+        XCUIDevice.shared.appearance = .dark
+        usleep(700_000)
+        shoot(name + " dark")
+        XCUIDevice.shared.appearance = .light
+        usleep(300_000)
     }
 
     private func wait(for text: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
-        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: seconds), "no “\(text)”", line: line)
     }
 
     private func cell(_ number: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", "/R000\(number).JPG")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'photo-' AND identifier ENDSWITH %@", "/R000\(number).JPG")).firstMatch
     }
 
-    private func transferLabel(_ expected: String, line: UInt = #line) {
-        let button = app.buttons["transfer"]
+    private func button(_ id: String, says expected: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
+        let button = app.buttons[id]
         let match = expectation(for: NSPredicate(format: "label == %@", expected), evaluatedWith: button)
-        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 15), .completed, "button says “\(button.label)”", line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: seconds), .completed,
+                       "\(id) says “\(button.exists ? button.label : "nothing")”, not “\(expected)”", line: line)
     }
 
-    func testEveryScreen() throws {
+    private func tap(_ id: String, line: UInt = #line) {
+        let button = app.buttons[id].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "no button \(id)", line: line)
+        button.tap()
+    }
+
+    /// Connecting, the first transfer, looking around, one photo, picking many.
+    func test1Photos() throws {
         try control("reset")
         try control("set?new=9&online=0")
         app.launch()
 
         // Connect, without a camera.
         XCTAssertTrue(app.buttons["connect"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["browse"].exists, "nothing to browse yet")
         picture("01 Connect")
-        app.buttons["connect"].tap()
+        tap("connect")
         wait(for: "Couldn’t connect", 40)
         picture("02 Connect failed")
-        app.buttons["joinMyself"].tap()
-        wait(for: "Join the camera’s Wi-Fi")
+        tap("joinMyself")
+        wait(for: "Waiting for the camera")
         picture("03 Join by hand")
-        app.buttons["connectionLog"].tap()
-        wait(for: "Wi-Fi password and serial number")
-        picture("04 Connection log")
-        app.buttons["Done"].tap()
 
-        // The camera turns up by itself. Nine photos go over, to be the "already transferred" ones.
+        // The camera turns up by itself. Nine photos go over, to be the transferred ones.
         try control("set?online=1")
-        wait(for: "9 on your GR III")
-        app.buttons["sizeXS"].tap()
-        app.buttons["selectAll"].tap()
-        transferLabel("Transfer 9 photos")
-        app.buttons["transfer"].tap()
+        button("selectNew", says: "Select 9 new")
+        tap("selectNew")
+        tap("sizeXS")
+        button("transfer", says: "Transfer 9 photos")
+        tap("transfer")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
         if allow.waitForExistence(timeout: 10) {
-            picture("04b Photos question")
+            picture("04 Photos question", dark: false)
             allow.tap()
         }
         wait(for: "9 photos saved", 60)
@@ -71,83 +89,278 @@ final class WalkthroughTests: XCTestCase {
         // A new launch on the camera's Wi-Fi goes straight to the photos.
         try control("set?new=23")
         app.launch()
-        wait(for: "14 on your GR III")
-        sleep(6) // let the sharper pictures arrive
-        cell(1023).tap()
-        transferLabel("Transfer 1 photo")
-        // Drag sideways along the second row: 1020, 1019, 1018.
-        let from = cell(1020).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let to = cell(1018).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
-        transferLabel("Transfer 4 photos")
-        picture("05 Pick")
-
-        // Full size shows the real total, XS shows none.
-        app.buttons["sizeFull"].tap()
-        transferLabel("Transfer 4 photos, 48 MB")
-        picture("06 Pick, full size")
-
-        // Hold to view.
-        cell(1022).press(forDuration: 0.8)
-        XCTAssertTrue(app.descendants(matching: .any)["preview"].waitForExistence(timeout: 5))
-        sleep(2)
-        picture("07 Hold to view")
-        app.buttons["Close"].tap()
-        transferLabel("Transfer 4 photos, 48 MB")
-
-        // Scrolling still works, and the transferred ones are marked below.
+        button("selectNew", says: "Select 14 new")
+        wait(for: "GR III, 72%")
+        sleep(6) // let dates and sharper pictures arrive
+        wait(for: "Today, 8 photos")
+        picture("05 Photos")
         app.swipeUp()
-        let heading = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Already transferred, 9 photos")).firstMatch
-        XCTAssertTrue(heading.waitForExistence(timeout: 5))
-        picture("08 Already transferred")
-        transferLabel("Transfer 4 photos, 48 MB")
+        wait(for: "Yesterday, 6 photos")
+        sleep(2)
+        picture("06 Photos, further down")
+        tap("showNew")
+        sleep(1)
+        picture("07 Not transferred")
+        tap("showTransferred")
+        XCTAssertFalse(app.buttons["selectNew"].exists)
+        sleep(2)
+        picture("08 Transferred")
+        tap("showAll")
 
-        // The size is remembered.
+        // One photo.
+        app.swipeDown()
+        cell(1021).tap()
+        let photo = app.descendants(matching: .any)["openPhoto"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        wait(for: "R0001021, 3 of 23")
+        sleep(3)
+        picture("09 One photo")
+        photo.swipeLeft()
+        wait(for: "R0001020, 4 of 23")
+        photo.swipeRight()
+        wait(for: "R0001021, 3 of 23")
+        photo.doubleTap()
+        sleep(1)
+        picture("10 Zoomed in", dark: false)
+        photo.doubleTap()
+        sleep(1)
+        photo.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["info"].isHittable)
+        picture("11 Photo only", dark: false)
+        photo.tap()
+        XCTAssertTrue(app.buttons["info"].waitForExistence(timeout: 5))
+        sleep(1)
+        tap("info")
+        wait(for: "Aperture")
+        sleep(1)
+        picture("12 Photo info")
+        tap("Close")
+        sleep(1)
+        tap("favourite")
+        XCTAssertTrue(app.buttons["favourite"].isSelected)
+        tap("skip") // goes on to the next
+        wait(for: "R0001020, 4 of 23")
+        tap("skip")
+        wait(for: "R0001019, 5 of 23")
+        tap("selectThis")
+        button("transferThis", says: "Transfer 1 selected")
+        tap("Back")
+
+        // What was picked there is still picked.
+        button("transfer", says: "Transfer 1 photo")
+        tap("cancelSelect")
+        button("selectNew", says: "Select 12 new")
+        picture("13 Favourite and skipped")
+        tap("filter")
+        wait(for: "Only skipped, 2")
+        sleep(1)
+        picture("14 Sort and filter")
+        app.buttons["Only skipped, 2"].tap()
+        wait(for: "Only skipped photos")
+        XCTAssertTrue(cell(1021).waitForExistence(timeout: 5))
+        XCTAssertFalse(cell(1023).exists)
+        tap("Show all")
+        cell(1005).tap()
+        wait(for: "Transferred, XS")
+        sleep(2)
+        picture("15 Transferred photo")
+        tap("Back")
+
+        // Hold one, and keep the finger down to pick a run: 1023, 1022, then a drag along the next row.
+        app.swipeDown()
+        let first = cell(1023).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        first.press(forDuration: 0.8, thenDragTo: cell(1022).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
+        button("transfer", says: "Transfer 2 photos")
+        cell(1020).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: cell(1018).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
+        button("transfer", says: "Transfer 5 photos")
+        cell(1022).tap()
+        button("transfer", says: "Transfer 4 photos")
+        tap("sizeFull")
+        button("transfer", says: "Transfer 4 photos, 48 MB")
+        picture("16 Select many")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-'")).firstMatch.exists)
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-'")).firstMatch.tap()
+        button("transfer", says: "Transfer 8 photos, 96 MB")
+        tap("selectAll") // the 12 that aren't skipped, plus the skipped one that was picked with the day
+        XCTAssertFalse(app.buttons["transfer"].label.contains(" 8 "))
+        tap("cancelSelect")
+    }
+
+    /// Transferring while browsing, a dropout, the camera off, trouble.
+    func test2Transfers() throws {
+        try control("reset")
+        try control("set?new=23&rate=4000000")
+        app.launch()
+        button("selectNew", says: "Select 12 new")
+        sleep(6)
+        for number in [1023, 1022, 1019, 1018] {
+            if number == 1023 { cell(number).press(forDuration: 0.8) } else { cell(number).tap() }
+        }
+        tap("sizeFull")
+        button("transfer", says: "Transfer 4 photos, 48 MB")
+        tap("transfer")
+        wait(for: "Transferring 2 of 4", 30)
+        usleep(1_200_000)
+        picture("20 Transferring")
+        tap("hide")
+        XCTAssertTrue(app.buttons["nowBar"].waitForExistence(timeout: 5))
+        picture("21 Browsing meanwhile")
+        app.swipeUp()
+        cell(1012).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["openPhoto"].firstMatch.waitForExistence(timeout: 5))
+        button("transferThis", says: "Transfer after this one")
+        tap("Back")
+        tap("tabTransfers")
+        picture("22 Transfers, now")
+        tap("now")
+        wait(for: "4 photos saved", 60)
+        sleep(1)
+        picture("23 Done")
+        tap("share")
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the share sheet")
+        picture("24 Share", dark: false)
+        app.terminate()
+
+        // The camera disappears after two of the next eight. The rest waits.
+        try control("set?rate=0&dropAfter=2")
+        app.launch()
+        button("selectNew", says: "Select 8 new")
+        tap("selectNew")
+        tap("sizeXS")
+        button("transfer", says: "Transfer 8 photos")
+        tap("transfer")
+        wait(for: "Camera disconnected", 60)
+        wait(for: "2 of 8 photos saved")
+        picture("25 Dropout")
+        tap("reconnect")
+        sleep(1)
+        picture("26 Dropout, waiting for the camera")
+        tap("later")
+        wait(for: "Waiting for the camera")
+        wait(for: "6 photos, XS")
+        picture("27 Transfers, waiting")
+
+        // Camera off: look around, and pick one more.
+        tap("tabPhotos")
+        wait(for: "Camera disconnected")
         app.terminate()
         app.launch()
-        wait(for: "14 on your GR III")
-        XCTAssertTrue(app.buttons["sizeFull"].isSelected)
-        app.buttons["sizeXS"].tap()
-        for number in [1023, 1021, 1020, 1019] { cell(number).tap() }
-        transferLabel("Transfer 4 photos")
-        try control("set?delay=2")
-        app.buttons["transfer"].tap()
-        wait(for: "Transferring 3 of 4", 30)
-        picture("09 Transfer")
-        wait(for: "4 photos saved", 60)
-        picture("10 Done")
-        app.buttons["backToPhotos"].tap()
-        wait(for: "10 on your GR III")
-
-        // The camera disappears after four of the last ten.
-        try control("set?delay=0&dropAfter=4")
-        app.buttons["selectAll"].tap()
-        transferLabel("Transfer 10 photos")
-        app.buttons["transfer"].tap()
-        wait(for: "Camera disconnected", 60)
-        wait(for: "4 of 10 photos saved")
-        picture("11 Dropout")
-        app.buttons["reconnect"].tap()
+        wait(for: "Small copies from")
+        wait(for: "Camera off")
+        sleep(3)
+        picture("28 Camera off")
+        tap("tabCamera")
+        picture("29 Camera, off")
+        tap("tabPhotos")
+        cell(1023).tap()
+        wait(for: "Transferred, Full")
         sleep(1)
-        picture("12 Dropout, waiting for the camera")
+        picture("30 Transferred as Full, camera off")
+        tap("Back")
+        tap("select")
+        cell(1021).tap()
+        button("transfer", says: "Transfer 1 when connected")
+        tap("transfer")
+        wait(for: "7 photos, XS")
+
+        // It connects by itself, but only starts after a tap.
+        tap("connectAndTransfer")
+        sleep(2)
         try control("set?online=1")
-        wait(for: "10 photos saved", 60)
-        picture("13 Done after dropout")
+        wait(for: "7 photos saved", 90)
+        tap("backToPhotos")
+        tap("showNew")
+        button("showNew", says: "Not transferred, 0")
+        XCTAssertFalse(app.buttons["selectNew"].exists)
+        wait(for: "You’re up to date")
+        picture("31 Nothing left")
 
         // Every photo went over exactly once.
         let downloads = try control("state")["downloads"] as? [String: Int] ?? [:]
-        XCTAssertEqual(downloads.count, 23)
+        XCTAssertEqual(downloads.values.reduce(0, +), 13, "\(downloads)")
         XCTAssertTrue(downloads.values.allSatisfy { $0 == 1 }, "\(downloads)")
 
-        app.buttons["backToPhotos"].tap()
-        wait(for: "Nothing new on your GR III")
-        picture("14 Nothing new")
-        XCTAssertFalse(app.buttons["selectAll"].exists)
-        cell(1023).tap()
-        app.buttons["transfer"].tap()
+        // A photo that arrives broken twice.
+        tap("showAll")
+        try control("set?errorNext=2")
+        cell(1023).press(forDuration: 0.8)
+        cell(1022).tap()
+        tap("transfer")
         wait(for: "1 photo saved", 30)
-        app.buttons["turnOff"].tap()
-        XCTAssertTrue(app.buttons["connect"].waitForExistence(timeout: 10))
+        wait(for: "1 photo couldn’t be copied")
+        tap("backToPhotos")
+        tap("tabTransfers")
+        wait(for: "Didn’t work")
+        picture("32 Transfers, one failed")
+        tap("retryFailed")
+        wait(for: "1 photo saved", 30)
+        tap("backToPhotos")
+
+        // The Camera page.
+        tap("tabCamera")
+        wait(for: "Firmware")
+        picture("33 Camera")
+        app.swipeUp()
+        picture("34 Settings")
+        tap("connectionLog")
+        wait(for: "password and serial number")
+        picture("35 Connection log")
+        tap("Done")
+        app.swipeDown()
+        tap("turnOff")
+        wait(for: "Camera off")
         XCTAssertEqual(try control("state")["finished"] as? Bool, true)
+    }
+
+    /// Screens for trouble, an empty card and a very big one.
+    func test3Edges() throws {
+        try control("reset")
+        try control("set?new=30")
+        app.launchEnvironment["PRETEND"] = "full"
+        app.launch()
+        button("selectNew", says: "Select 7 new")
+        tap("selectNew")
+        tap("sizeFull")
+        tap("transfer")
+        wait(for: "Your iPhone is full", 60)
+        wait(for: "2 of 7 photos saved")
+        picture("40 iPhone full")
+        tap("later")
+        wait(for: "Ready to transfer")
+        tap("removeWaiting")
+        app.terminate()
+
+        app.launchEnvironment["PRETEND"] = "denied"
+        app.launch()
+        wait(for: "can’t save to Photos")
+        picture("41 No access to Photos")
+        app.terminate()
+        app.launchEnvironment["PRETEND"] = nil
+
+        try control("set?new=0")
+        app.launch()
+        wait(for: "No JPEGs on the camera")
+        picture("42 No photos")
+        app.terminate()
+
+        try control("set?new=3000&perDay=150")
+        app.launch()
+        button("showAll", says: "All, 3000", 40)
+        sleep(5)
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+        sleep(4)
+        picture("43 A big card")
+        tap("selectNew")
+        XCTAssertTrue(app.buttons["transfer"].waitForExistence(timeout: 5))
+        tap("cancelSelect")
+        tap("filter")
+        app.buttons["Oldest first"].tap()
+        sleep(2)
+        picture("44 Oldest first", dark: false)
     }
 }

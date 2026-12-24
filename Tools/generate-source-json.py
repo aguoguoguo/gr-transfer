@@ -31,7 +31,7 @@ def main() -> None:
         "name": "GR Transfer",
         "identifier": "com.aguoguoguo.grtransfer.source",
         "subtitle": "Photos from a Ricoh GR III to your iPhone",
-        "description": "Select many JPEGs on a Ricoh GR III, choose XS or full size, and copy them to Photos.",
+        "description": "Look through the JPEGs on a Ricoh GR III, pick the ones you want, and copy them to Photos.",
         "iconURL": icon,
         "website": f"https://github.com/{args.repo}",
         "tintColor": "#007AFF",
@@ -42,9 +42,11 @@ def main() -> None:
             "subtitle": "Photos from a Ricoh GR III to your iPhone",
             "localizedDescription": (
                 "Copies JPEGs from a Ricoh GR III to a GR album in Photos.\n\n"
-                "- New photos first, select all or drag across to pick several\n"
-                "- XS (1920 x 1280) or full size\n"
-                "- Marks what's already transferred\n"
+                "- See everything on the camera by day, and what's already transferred\n"
+                "- Open a photo, zoom, and see its shutter, aperture and ISO\n"
+                "- Pick many at once, in XS (1920 x 1280) or full size\n"
+                "- Keep browsing during a transfer, or with the camera off\n"
+                "- Favourites, skipped photos, sharing, dark mode\n"
                 "- Carries on with the rest if the connection drops\n"
                 "- Never deletes or changes photos on the camera\n\n"
                 "Not made by or connected with Ricoh."

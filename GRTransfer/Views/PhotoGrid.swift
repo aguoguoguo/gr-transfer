@@ -2,17 +2,32 @@ import SwiftUI
 import UIKit
 import QuartzCore
 
-/// The Pick screen's photo grid: tap, drag to select a run, hold to open.
+/// What the grid draws on a photo's corner.
+struct GridMark: Equatable {
+    var transferred = false
+    var skipped = false
+    var favourite = false
+    /// Off on the Transferred page, where every photo would have one.
+    var showsTick = true
+}
+
+/// The photo grid: one section per day. A tap opens a photo, a hold starts selecting, and a drag then selects a run.
 struct PhotoGrid: UIViewRepresentable {
-    let newPhotos: [CameraPhoto]
-    let oldPhotos: [CameraPhoto]
+    let sections: [PhotoSection]
+    let isSelecting: Bool
     @Binding var selection: Set<String>
     let imageVersion: Int
+    let topInset: CGFloat
     let bottomInset: CGFloat
+    /// The photo that was open full screen; when this changes to a non-nil id, scroll so that it's visible (centered if off screen, no scroll if already fully visible).
+    let reveal: String?
     let image: (String) -> UIImage?
+    let mark: (CameraPhoto) -> GridMark
     let onVisible: ([CameraPhoto]) -> Void
-    let onHold: (CameraPhoto) -> Void
-    let onRefresh: () async -> Void
+    let onOpen: (CameraPhoto) -> Void
+    /// Hold: start selecting with this photo.
+    let onStartSelecting: (CameraPhoto) -> Void
+    let onRefresh: (() async -> Void)?     // nil: no pull to refresh
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     func makeUIView(context: Context) -> UICollectionView { context.coordinator.makeView() }
     func updateUIView(_ uiView: UICollectionView, context: Context) { context.coordinator.update(with: self) }
@@ -26,14 +41,20 @@ struct PhotoGrid: UIViewRepresentable {
         }
         private var parent: PhotoGrid
         private let grid: GridView
-        private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+        private let refresh = UIRefreshControl()
+        private var dataSource: UICollectionViewDiffableDataSource<String, String>!
         private var photosByID: [String: CameraPhoto] = [:]
-        private var appliedNewIDs: [String] = [], appliedOldIDs: [String] = []
+        private var order: [String] = []
+        private var indexByID: [String: Int] = [:]
+        private var appliedSections: [PhotoSection] = []
         private var appliedImageVersion: Int
+        private var appliedIsSelecting: Bool
+        private var appliedReveal: String?
         private var lastSelection: Set<String>
         private var lastVisibleIDs: [String]?
         private var visibleScheduled = false
         private var drag: DragState?
+        private var dragFromHold = false
         private var displayLink: CADisplayLink?
         private var panRecognizer: UIPanGestureRecognizer!, longPressRecognizer: UILongPressGestureRecognizer!
         private let selectionFeedback = UISelectionFeedbackGenerator()
@@ -41,6 +62,7 @@ struct PhotoGrid: UIViewRepresentable {
             self.parent = parent
             self.grid = GridView(frame: .zero, collectionViewLayout: Self.makeLayout())
             self.appliedImageVersion = parent.imageVersion
+            self.appliedIsSelecting = parent.isSelecting
             self.lastSelection = parent.selection
             super.init()
             grid.onLayout = { [weak self] in self?.scheduleVisible() }
@@ -56,30 +78,31 @@ struct PhotoGrid: UIViewRepresentable {
                 group.interItemSpacing = .fixed(2)
                 let section = NSCollectionLayoutSection(group: group)
                 section.interGroupSpacing = 2
-                if sectionIndex == 1 {
-                    let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(53))
-                    section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
-                        layoutSize: size, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
-                }
+                let headerSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(44))
+                section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
+                    layoutSize: headerSize, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
                 return section
             }
         }
+        private var isSelectingNow: Bool { parent.isSelecting || drag != nil }
         func makeView() -> UICollectionView {
-            grid.backgroundColor = .white; grid.accessibilityIdentifier = "photoGrid"
+            grid.backgroundColor = .themeBg; grid.accessibilityIdentifier = "photoGrid"
             grid.contentInsetAdjustmentBehavior = .never; grid.alwaysBounceVertical = true
             grid.register(Cell.self, forCellWithReuseIdentifier: Cell.reuseID)
             grid.register(Header.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: Header.reuseID)
             grid.delegate = self
             applyInsets()
-            let dataSource = UICollectionViewDiffableDataSource<Int, String>(collectionView: grid) { [weak self] view, indexPath, id in
+            applyRefreshControl()
+            let dataSource = UICollectionViewDiffableDataSource<String, String>(collectionView: grid) { [weak self] view, indexPath, id in
                 let cell = view.dequeueReusableCell(withReuseIdentifier: Cell.reuseID, for: indexPath) as! Cell
                 guard let self, let photo = self.photosByID[id] else { return cell }
-                cell.configure(photo: photo, selected: self.lastSelection.contains(id), isOld: indexPath.section == 1, image: self.parent.image(id))
+                cell.configure(photo: photo, image: self.parent.image(id), mark: self.parent.mark(photo),
+                               selected: self.lastSelection.contains(id), selecting: self.isSelectingNow)
                 return cell
             }
             dataSource.supplementaryViewProvider = { [weak self] view, kind, indexPath -> UICollectionReusableView? in
                 let header = view.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: Header.reuseID, for: indexPath) as! Header
-                if let self { header.configure(count: self.parent.oldPhotos.count) }
+                self?.configure(header, at: indexPath)
                 return header
             }
             self.dataSource = dataSource
@@ -90,48 +113,93 @@ struct PhotoGrid: UIViewRepresentable {
             grid.addGestureRecognizer(panRecognizer); grid.addGestureRecognizer(longPressRecognizer)
             // Vertical scrolling waits until the sideways drag has declined.
             grid.panGestureRecognizer.require(toFail: panRecognizer)
-            let refresh = UIRefreshControl()
             refresh.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
-            grid.refreshControl = refresh
             return grid
         }
         func update(with newParent: PhotoGrid) {
             parent = newParent
             applyInsets()
-            let newIDs = newParent.newPhotos.map(\.id), oldIDs = newParent.oldPhotos.map(\.id)
-            if newIDs != appliedNewIDs || oldIDs != appliedOldIDs {
-                applyPhotos(newIDs: newIDs, oldIDs: oldIDs); scheduleVisible()
+            applyRefreshControl()
+            // Not under a moving finger: the run it picks counts from a place in the list.
+            let sectionsChanged = drag == nil && newParent.sections != appliedSections
+            if sectionsChanged {
+                applySections(newParent.sections); scheduleVisible()
             }
             if newParent.imageVersion != appliedImageVersion {
                 appliedImageVersion = newParent.imageVersion; refreshVisibleImages()
             }
+            var selectionChanged = false
             // Binding changes round-trip here; skip while a drag owns the selection.
             if drag == nil && newParent.selection != lastSelection {
-                lastSelection = newParent.selection; applySelection(animated: true)
+                lastSelection = newParent.selection; selectionChanged = true
+            }
+            let selectingChanged = newParent.isSelecting != appliedIsSelecting
+            appliedIsSelecting = newParent.isSelecting
+            // After every update, refresh the marks and selection of visible cells only.
+            refreshVisibleCells(animated: selectionChanged)
+            if sectionsChanged || selectingChanged || selectionChanged { refreshVisibleHeaders() }
+            if newParent.reveal != appliedReveal {
+                appliedReveal = newParent.reveal
+                if let id = newParent.reveal { revealPhoto(id) }
             }
         }
         private func applyInsets() {
-            let bottom = max(0, parent.bottomInset)
-            let insets = UIEdgeInsets(top: 0, left: 0, bottom: bottom, right: 0)
+            let insets = UIEdgeInsets(top: max(0, parent.topInset), left: 0, bottom: max(0, parent.bottomInset), right: 0)
             if grid.contentInset != insets { grid.contentInset = insets }
             grid.verticalScrollIndicatorInsets = insets
         }
-        private func applyPhotos(newIDs: [String], oldIDs: [String]) {
-            appliedNewIDs = newIDs; appliedOldIDs = oldIDs
-            var map: [String: CameraPhoto] = [:]
-            for photo in parent.newPhotos + parent.oldPhotos { map[photo.id] = photo }
-            photosByID = map
-            var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
-            snapshot.appendSections(oldIDs.isEmpty ? [0] : [0, 1])
-            snapshot.appendItems(newIDs, toSection: 0)
-            if !oldIDs.isEmpty { snapshot.appendItems(oldIDs, toSection: 1) }
-            // A photo that changed section keeps its cell, so its mark has to be redrawn.
-            let known = Set(dataSource.snapshot().itemIdentifiers)
-            snapshot.reconfigureItems((newIDs + oldIDs).filter(known.contains))
-            dataSource.apply(snapshot, animatingDifferences: false)
-            for case let header as Header in grid.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader) {
-                header.configure(count: oldIDs.count)
+        private func applyRefreshControl() {
+            let wanted = parent.onRefresh != nil
+            if wanted, grid.refreshControl == nil {
+                grid.refreshControl = refresh
+            } else if !wanted, grid.refreshControl != nil {
+                refresh.endRefreshing()
+                grid.refreshControl = nil
             }
+        }
+        private func applySections(_ sections: [PhotoSection]) {
+            appliedSections = sections
+            var map: [String: CameraPhoto] = [:]
+            var flat: [String] = []
+            for section in sections {
+                for photo in section.photos {
+                    map[photo.id] = photo
+                    flat.append(photo.id)
+                }
+            }
+            photosByID = map
+            order = flat
+            indexByID = Dictionary(flat.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { _, new in new })
+            var snapshot = NSDiffableDataSourceSnapshot<String, String>()
+            for section in sections {
+                snapshot.appendSections([section.id])
+                snapshot.appendItems(section.photos.map(\.id), toSection: section.id)
+            }
+            let offset = grid.contentOffset
+            dataSource.apply(snapshot, animatingDifferences: false)
+            restoreScrollOffset(offset)
+            grid.layoutIfNeeded()
+            restoreScrollOffset(offset)
+        }
+        private func restoreScrollOffset(_ offset: CGPoint) {
+            let top = grid.adjustedContentInset.top, bottom = grid.adjustedContentInset.bottom
+            let maxY = max(-top, grid.contentSize.height - grid.bounds.height + bottom)
+            let target = CGPoint(x: offset.x, y: min(max(offset.y, -top), maxY))
+            if grid.contentOffset != target { grid.contentOffset = target }
+        }
+        private func revealPhoto(_ id: String) {
+            guard let indexPath = dataSource.indexPath(for: id) else { return }
+            grid.layoutIfNeeded()
+            guard let frame = grid.layoutAttributesForItem(at: indexPath)?.frame else { return }
+            let top = grid.adjustedContentInset.top, bottom = grid.adjustedContentInset.bottom
+            let visibleHeight = max(0, grid.bounds.height - top - bottom)
+            let visible = CGRect(x: grid.contentOffset.x, y: grid.contentOffset.y + top,
+                                 width: grid.bounds.width, height: visibleHeight)
+            guard !visible.contains(frame) else { return }
+            let minY = -top
+            let maxY = max(minY, grid.contentSize.height - grid.bounds.height + bottom)
+            let targetY = min(maxY, max(minY, frame.midY - top - visibleHeight / 2))
+            grid.setContentOffset(CGPoint(x: grid.contentOffset.x, y: targetY), animated: false)
         }
         private func visibleCells() -> [(id: String, cell: Cell)] {
             grid.indexPathsForVisibleItems.compactMap { indexPath in
@@ -142,14 +210,50 @@ struct PhotoGrid: UIViewRepresentable {
         private func refreshVisibleImages() {
             for (id, cell) in visibleCells() { cell.setImage(parent.image(id)) }
         }
+        private func refreshVisibleCells(animated: Bool) {
+            for (id, cell) in visibleCells() {
+                guard let photo = photosByID[id] else { continue }
+                cell.update(mark: parent.mark(photo), selected: lastSelection.contains(id),
+                            selecting: isSelectingNow, animated: animated)
+            }
+        }
+        private func refreshVisibleHeaders() {
+            let kind = UICollectionView.elementKindSectionHeader
+            for indexPath in grid.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+                guard let header = grid.supplementaryView(forElementKind: kind, at: indexPath) as? Header else { continue }
+                configure(header, at: indexPath)
+            }
+        }
+        private func configure(_ header: Header, at indexPath: IndexPath) {
+            guard indexPath.section < appliedSections.count else { return }
+            let section = appliedSections[indexPath.section]
+            let selecting = isSelectingNow
+            let allSelected = selecting && !section.photos.isEmpty
+                && section.photos.allSatisfy { lastSelection.contains($0.id) }
+            header.onToggle = { [weak self] in self?.toggleSection(section.id) }
+            header.configure(section: section, selecting: selecting, allSelected: allSelected)
+        }
+        private func toggleSection(_ id: String) {
+            guard drag == nil, let section = appliedSections.first(where: { $0.id == id }) else { return }
+            let ids = Set(section.photos.map(\.id))
+            guard !ids.isEmpty else { return }
+            var next = lastSelection
+            if ids.isSubset(of: next) { next.subtract(ids) } else { next.formUnion(ids) }
+            lastSelection = next; parent.selection = next
+            applySelection(animated: true)
+        }
         private func applySelection(animated: Bool) {
-            for (id, cell) in visibleCells() { cell.setSelected(lastSelection.contains(id), animated: animated) }
+            refreshVisibleCells(animated: animated)
+            refreshVisibleHeaders()
         }
 
         // MARK: Selection gestures
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             collectionView.deselectItem(at: indexPath, animated: false)
-            guard drag == nil, let id = dataSource.itemIdentifier(for: indexPath) else { return }
+            guard drag == nil, let id = dataSource.itemIdentifier(for: indexPath), let photo = photosByID[id] else { return }
+            guard parent.isSelecting else {
+                parent.onOpen(photo); return
+            }
             var next = lastSelection
             if next.contains(id) { next.remove(id) } else { next.insert(id) }
             lastSelection = next; parent.selection = next
@@ -158,16 +262,18 @@ struct PhotoGrid: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard grid.indexPathForItem(at: gestureRecognizer.location(in: grid)) != nil else { return false }
             if gestureRecognizer === panRecognizer {
-                // By now the hold has usually failed, because the finger moved. Only a hold that opened a photo counts.
-                guard longPressRecognizer.state != .began, longPressRecognizer.state != .changed,
+                // By now the hold has usually failed, because the finger moved. Only a hold that's still going counts.
+                guard parent.isSelecting,
+                      longPressRecognizer.state != .began, longPressRecognizer.state != .changed,
                       let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
                 let velocity = pan.velocity(in: grid)
                 return abs(velocity.x) > 1.2 * abs(velocity.y)
             }
-            return gestureRecognizer === longPressRecognizer ? drag == nil : true
+            return gestureRecognizer === longPressRecognizer ? drag == nil && !parent.isSelecting : true
         }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { false }
         @objc private func handlePan(_ gestureRecognizer: UIPanGestureRecognizer) {
+            guard !dragFromHold else { return }
             let point = gestureRecognizer.location(in: grid)
             let state = gestureRecognizer.state
             if state == .began {
@@ -177,22 +283,35 @@ struct PhotoGrid: UIViewRepresentable {
                 updateDrag(at: point)
             }
             else if state == .changed, drag != nil { updateDrag(at: point) }
-            else if state == .ended || state == .cancelled || state == .failed { endDrag() }
+            else if state == .ended || state == .cancelled || state == .failed {
+                if drag != nil { endDrag() }
+            }
         }
         private func beginDrag(at point: CGPoint) {
-            let order = appliedNewIDs + appliedOldIDs
             guard !order.isEmpty, let indexPath = grid.indexPathForItem(at: point),
-                  let index = globalIndex(for: indexPath), index < order.count else { return }
-            drag = DragState(range: RangeSelection(start: index, order: order, selected: lastSelection), lastIndex: index, lastSelection: lastSelection)
+                  let id = dataSource.itemIdentifier(for: indexPath), let index = indexByID[id] else { return }
+            drag = DragState(range: RangeSelection(start: index, order: order, selected: lastSelection),
+                             lastIndex: index, lastSelection: lastSelection)
             selectionFeedback.prepare()
             startDisplayLink()
+            grid.isScrollEnabled = false
+            updateDrag(at: point)
+        }
+        private func beginHoldDrag(from index: Int, at point: CGPoint) {
+            drag = DragState(range: RangeSelection(start: index, order: order, selected: []),
+                             lastIndex: index, lastSelection: [])
+            selectionFeedback.prepare()
+            startDisplayLink()
+            grid.isScrollEnabled = false
             updateDrag(at: point)
         }
         private func updateDrag(at point: CGPoint) {
             guard var state = drag else { return }
-            let order = appliedNewIDs + appliedOldIDs
             guard !order.isEmpty else { return }
-            if let indexPath = grid.indexPathForItem(at: point), let index = globalIndex(for: indexPath), index < order.count { state.lastIndex = index }
+            if let indexPath = grid.indexPathForItem(at: point),
+               let id = dataSource.itemIdentifier(for: indexPath), let index = indexByID[id] {
+                state.lastIndex = index
+            }
             state.lastIndex = min(max(state.lastIndex, 0), order.count - 1) // list may shrink mid-drag
             let next = state.range.selection(to: state.lastIndex, order: order)
             if next != state.lastSelection {
@@ -203,17 +322,30 @@ struct PhotoGrid: UIViewRepresentable {
                 lastSelection = next; parent.selection = next; applySelection(animated: true)
             }
         }
-        private func endDrag() { drag = nil; stopDisplayLink() }
-        private func globalIndex(for indexPath: IndexPath) -> Int? {
-            if indexPath.section == 0 { return indexPath.item < appliedNewIDs.count ? indexPath.item : nil }
-            return indexPath.section == 1 && indexPath.item < appliedOldIDs.count ? appliedNewIDs.count + indexPath.item : nil
+        private func endDrag() {
+            drag = nil; dragFromHold = false
+            grid.isScrollEnabled = true
+            stopDisplayLink()
+            update(with: parent)
         }
         @objc private func handleLongPress(_ gestureRecognizer: UILongPressGestureRecognizer) {
-            guard gestureRecognizer.state == .began,
-                  let indexPath = grid.indexPathForItem(at: gestureRecognizer.location(in: grid)),
-                  let id = dataSource.itemIdentifier(for: indexPath), let photo = photosByID[id] else { return }
+            if dragFromHold {
+                switch gestureRecognizer.state {
+                case .changed: updateDrag(at: gestureRecognizer.location(in: grid))
+                case .ended, .cancelled, .failed: endDrag()
+                default: break
+                }
+                return
+            }
+            let point = gestureRecognizer.location(in: grid)
+            guard gestureRecognizer.state == .began, !parent.isSelecting,
+                  let indexPath = grid.indexPathForItem(at: point),
+                  let id = dataSource.itemIdentifier(for: indexPath), let photo = photosByID[id],
+                  let index = indexByID[id] else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            parent.onHold(photo)
+            parent.onStartSelecting(photo)
+            dragFromHold = true
+            beginHoldDrag(from: index, at: point)
         }
 
         // MARK: Edge autoscroll
@@ -228,7 +360,8 @@ struct PhotoGrid: UIViewRepresentable {
             let height = grid.bounds.height
             let bottomZone = height - max(0, parent.bottomInset) - 60
             // Locations in a scroll view move with its content; the edges don't.
-            let fingerY = panRecognizer.location(in: grid).y - grid.contentOffset.y
+            let recognizer: UIGestureRecognizer = dragFromHold ? longPressRecognizer : panRecognizer
+            let fingerY = recognizer.location(in: grid).y - grid.contentOffset.y
             let delta: CGFloat = fingerY < 60 ? -4 : (fingerY > bottomZone ? 4 : 0)
             guard delta != 0 else { return }
             let minY = -grid.adjustedContentInset.top
@@ -237,12 +370,12 @@ struct PhotoGrid: UIViewRepresentable {
             guard target != grid.contentOffset.y else { return }
             grid.contentOffset = CGPoint(x: grid.contentOffset.x, y: target)
             grid.layoutIfNeeded()
-            updateDrag(at: panRecognizer.location(in: grid))
+            updateDrag(at: recognizer.location(in: grid))
         }
 
         // MARK: Refresh and visibility
         @objc private func handleRefresh() {
-            let onRefresh = parent.onRefresh
+            guard let onRefresh = parent.onRefresh else { grid.refreshControl?.endRefreshing(); return }
             Task { @MainActor [weak self] in
                 await onRefresh()
                 self?.grid.refreshControl?.endRefreshing()
@@ -278,12 +411,14 @@ struct PhotoGrid: UIViewRepresentable {
         static let reuseID = "PhotoGridCell"
         private let imageView = UIImageView(), badge = UIView(), checkView = UIImageView()
         private let transferred = UIView(), transferredIcon = UIImageView()
+        private let favourite = UIImageView()
         private var photo: CameraPhoto?
-        private var isOld = false, selectedState = false
+        private var mark = GridMark()
+        private var selectedState = false, isSelecting = false, visualSelected = false
         override init(frame: CGRect) {
             super.init(frame: frame)
             isAccessibilityElement = true
-            contentView.clipsToBounds = true; contentView.backgroundColor = .gridPlaceholder
+            contentView.clipsToBounds = true; contentView.backgroundColor = .themeFill
             imageView.contentMode = .scaleAspectFill; imageView.clipsToBounds = true
             contentView.addSubview(imageView)
             badge.isUserInteractionEnabled = false; badge.backgroundColor = .clear
@@ -295,12 +430,18 @@ struct PhotoGrid: UIViewRepresentable {
             checkView.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold))
             checkView.tintColor = .white; checkView.contentMode = .center
             badge.addSubview(checkView)
-            transferred.isUserInteractionEnabled = false; transferred.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+            transferred.isUserInteractionEnabled = false; transferred.backgroundColor = UIColor.black.withAlphaComponent(0.62)
             transferred.layer.cornerRadius = 12
             contentView.addSubview(transferred)
-            transferredIcon.image = UIImage(systemName: "checkmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
+            transferredIcon.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold))
             transferredIcon.tintColor = .white; transferredIcon.contentMode = .center
             transferred.addSubview(transferredIcon)
+            favourite.isUserInteractionEnabled = false
+            favourite.image = UIImage(systemName: "heart.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17))
+            favourite.tintColor = .white; favourite.contentMode = .center
+            favourite.layer.shadowColor = UIColor.black.cgColor; favourite.layer.shadowOpacity = 0.6
+            favourite.layer.shadowRadius = 2; favourite.layer.shadowOffset = .zero
+            contentView.addSubview(favourite)
         }
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -309,86 +450,116 @@ struct PhotoGrid: UIViewRepresentable {
             // Not `frame`: that's undefined while a selected picture is scaled down.
             imageView.bounds = contentView.bounds
             imageView.center = CGPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
-            let mark = CGRect(x: contentView.bounds.width - 31, y: contentView.bounds.height - 31, width: 24, height: 24)
-            badge.frame = mark; checkView.frame = badge.bounds
-            transferred.frame = mark; transferredIcon.frame = transferred.bounds
+            let markFrame = CGRect(x: contentView.bounds.width - 31, y: contentView.bounds.height - 31, width: 24, height: 24)
+            badge.frame = markFrame; checkView.frame = badge.bounds
+            transferred.frame = markFrame; transferredIcon.frame = transferred.bounds
+            favourite.frame = CGRect(x: 7, y: contentView.bounds.height - 31, width: 24, height: 24)
         }
         override func prepareForReuse() {
             super.prepareForReuse()
-            imageView.image = nil; imageView.transform = .identity; imageView.layer.cornerRadius = 0
-            selectedState = false
+            imageView.image = nil; imageView.transform = .identity; imageView.layer.cornerRadius = 0; imageView.alpha = 1
+            contentView.backgroundColor = .themeFill
+            photo = nil; mark = GridMark(); selectedState = false; isSelecting = false; visualSelected = false
+            badge.isHidden = true; transferred.isHidden = true; favourite.isHidden = true
         }
-        func configure(photo: CameraPhoto, selected: Bool, isOld: Bool, image: UIImage?) {
-            self.photo = photo; self.isOld = isOld
-            imageView.image = image; selectedState = selected
-            applySelectionVisual(animated: false); applyBadges(); updateAccessibility()
+        func configure(photo: CameraPhoto, image: UIImage?, mark: GridMark, selected: Bool, selecting: Bool) {
+            self.photo = photo; self.mark = mark; self.selectedState = selected; self.isSelecting = selecting
+            imageView.image = image
+            applyVisual(animated: false)
         }
         func setImage(_ image: UIImage?) { imageView.image = image }
-        func setSelected(_ selected: Bool, animated: Bool) {
-            let changed = selected != selectedState
-            selectedState = selected
-            applySelectionVisual(animated: animated && changed && !UIAccessibility.isReduceMotionEnabled)
-            applyBadges(); updateAccessibility()
+        func update(mark: GridMark, selected: Bool, selecting: Bool, animated: Bool) {
+            guard mark != self.mark || selected != self.selectedState || selecting != self.isSelecting else { return }
+            self.mark = mark; self.selectedState = selected; self.isSelecting = selecting
+            applyVisual(animated: animated)
         }
-        private func applySelectionVisual(animated: Bool) {
+        private func applyVisual(animated: Bool) {
+            let on = isSelecting && selectedState
             let changes = {
-                self.contentView.backgroundColor = self.selectedState ? .gridSelected : .gridPlaceholder
-                self.imageView.transform = self.selectedState ? CGAffineTransform(scaleX: 0.86, y: 0.86) : .identity
-                self.imageView.layer.cornerRadius = self.selectedState ? 8 : 0
-                self.badge.backgroundColor = self.selectedState ? .gridAccent : .clear
+                self.contentView.backgroundColor = on ? .themeSelected : .themeFill
+                self.imageView.transform = on ? CGAffineTransform(scaleX: 0.86, y: 0.86) : .identity
+                self.imageView.layer.cornerRadius = on ? 8 : 0
+                self.imageView.alpha = self.mark.skipped ? 0.3 : 1
+                self.badge.backgroundColor = on ? .themeAccent : .clear
             }
-            if !animated { changes(); return }
-            UIView.animate(withDuration: 0.15, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
-        }
-        private func applyBadges() {
-            let oldUnselected = isOld && !selectedState
-            badge.isHidden = oldUnselected; checkView.isHidden = !selectedState; transferred.isHidden = !oldUnselected
+            let changed = on != visualSelected
+            visualSelected = on
+            if animated && changed && !UIAccessibility.isReduceMotionEnabled {
+                UIView.animate(withDuration: 0.15, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
+            } else {
+                changes()
+            }
+            badge.isHidden = !isSelecting
+            checkView.isHidden = !on
+            transferred.isHidden = isSelecting || !mark.transferred || !mark.showsTick
+            favourite.isHidden = !mark.favourite
+            updateAccessibility()
         }
         private func updateAccessibility() {
             guard let photo else { return }
             accessibilityIdentifier = "photo-\(photo.id)"
-            accessibilityLabel = "Photo \(photo.name)" + (isOld ? ", already transferred" : "")
+            var label = "Photo \(photo.name)"
+            if mark.transferred { label += ", transferred" }
+            else if mark.skipped { label += ", skipped" }
+            else { label += ", not transferred" }
+            if mark.favourite { label += ", favourite" }
+            accessibilityLabel = label
             var traits: UIAccessibilityTraits = [.button, .image]
-            if selectedState { traits.insert(.selected) }
+            if isSelecting && selectedState { traits.insert(.selected) }
             accessibilityTraits = traits
         }
     }
 
     private final class Header: UICollectionReusableView {
         static let reuseID = "PhotoGridHeader"
-        private let titleLabel = UILabel(), countLabel = UILabel()
+        private let titleLabel = UILabel(), countLabel = UILabel(), button = UIButton(type: .custom)
+        var onToggle: (() -> Void)?
         override init(frame: CGRect) {
             super.init(frame: frame)
-            backgroundColor = .white; isAccessibilityElement = true; accessibilityTraits = .header
-            titleLabel.text = "Already transferred"
-            titleLabel.font = .systemFont(ofSize: 19, weight: .semibold); titleLabel.textColor = .black
+            backgroundColor = .themeBg
+            titleLabel.font = .systemFont(ofSize: 17, weight: .semibold); titleLabel.textColor = .themeInk
+            titleLabel.isAccessibilityElement = true; titleLabel.accessibilityTraits = .header
             addSubview(titleLabel)
-            countLabel.font = .systemFont(ofSize: 14, weight: .regular); countLabel.textColor = .gridSoft
+            countLabel.font = .systemFont(ofSize: 14, weight: .regular); countLabel.textColor = .themeSoft
+            countLabel.textAlignment = .right; countLabel.isAccessibilityElement = false
             addSubview(countLabel)
+            button.setTitleColor(.themeLink, for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 14, weight: .regular)
+            button.contentHorizontalAlignment = .right
+            button.addTarget(self, action: #selector(toggle), for: .touchUpInside)
+            addSubview(button)
         }
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+        @objc private func toggle() { onToggle?() }
         override func layoutSubviews() {
             super.layoutSubviews()
             let titleSize = titleLabel.sizeThatFits(CGSize(width: 10_000, height: 10_000))
             let countSize = countLabel.sizeThatFits(CGSize(width: 10_000, height: 10_000))
-            let countX = bounds.width - 16 - countSize.width
-            let baseline = 22 + titleLabel.font.ascender
-            titleLabel.frame = CGRect(x: 16, y: 22, width: max(0, min(titleSize.width, countX - 8 - 16)), height: titleSize.height)
-            countLabel.frame = CGRect(x: countX, y: baseline - countLabel.font.ascender, width: countSize.width, height: countSize.height)
+            let buttonTitle = button.titleLabel?.sizeThatFits(CGSize(width: 10_000, height: 10_000)).width ?? 0
+            let buttonWidth = max(44, buttonTitle)
+            let selecting = !button.isHidden
+            let rightWidth = selecting ? buttonWidth : countSize.width
+            let rightX = bounds.width - 16 - rightWidth
+            let titleHeight = min(titleSize.height, bounds.height)
+            titleLabel.frame = CGRect(x: 16, y: (bounds.height - titleHeight) / 2,
+                                      width: max(0, min(titleSize.width, rightX - 8 - 16)), height: titleHeight)
+            countLabel.frame = CGRect(x: rightX, y: (bounds.height - countSize.height) / 2,
+                                      width: countSize.width, height: countSize.height)
+            button.frame = CGRect(x: rightX, y: (bounds.height - 44) / 2, width: buttonWidth, height: 44)
         }
-        func configure(count: Int) {
+        func configure(section: PhotoSection, selecting: Bool, allSelected: Bool) {
+            let count = section.photos.count
+            let title = section.title()
             let photos = "\(count) \(count == 1 ? "photo" : "photos")"
-            countLabel.text = photos
-            accessibilityLabel = "Already transferred, \(photos)"
+            titleLabel.text = title
+            titleLabel.accessibilityLabel = "\(title), \(photos)"
+            countLabel.text = "\(count)"
+            countLabel.isHidden = selecting
+            button.isHidden = !selecting
+            button.setTitle(allSelected ? "Clear" : "Select", for: .normal)
+            button.accessibilityIdentifier = "day-\(section.id)"
             setNeedsLayout()
         }
     }
-}
-
-private extension UIColor {
-    static let gridPlaceholder = UIColor(red: 233 / 255, green: 233 / 255, blue: 238 / 255, alpha: 1)
-    static let gridSelected = UIColor(red: 217 / 255, green: 234 / 255, blue: 255 / 255, alpha: 1)
-    static let gridAccent = UIColor(red: 0, green: 122 / 255, blue: 255 / 255, alpha: 1)
-    static let gridSoft = UIColor(red: 106 / 255, green: 106 / 255, blue: 112 / 255, alpha: 1)
 }
