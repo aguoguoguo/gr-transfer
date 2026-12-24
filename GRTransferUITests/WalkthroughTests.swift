@@ -41,12 +41,26 @@ final class WalkthroughTests: XCTestCase {
         }
         shoot(name)
         guard dark else { return }
+        // A picture that didn't work is reported, but the walk goes on.
+        continueAfterFailure = true
+        defer { continueAfterFailure = false }
+        let before = brightness()
         do {
             try look("dark")
-            XCTAssertLessThan(brightness(), 0.2, "\(name) isn't dark")
+            XCTAssertTrue(settles { $0 < 0.2 }, "\(name) isn't dark")
             shoot(name + " dark")
             try look("light")
+            XCTAssertTrue(settles { abs($0 - before) < 0.1 }, "\(name) didn't go back to light")
         } catch { XCTFail("\(error)") }
+    }
+
+    /// GitHub's Macs are sometimes slow to switch, so this waits for it, then for the fade to end.
+    private func settles(_ isRight: (Double) -> Bool) -> Bool {
+        for _ in 0..<30 {
+            if isRight(brightness()) { usleep(600_000); return true }
+            usleep(500_000)
+        }
+        return false
     }
 
     private func wait(for text: String, _ seconds: TimeInterval = 20, line: UInt = #line) {
@@ -211,7 +225,7 @@ final class WalkthroughTests: XCTestCase {
     /// Transferring while browsing, a dropout, the camera off, trouble.
     func test2Transfers() throws {
         try control("reset")
-        try control("set?new=23&rate=4000000")
+        try control("set?new=23&rate=1000000")
         app.launch()
         button("selectNew", says: "Select 12 new")
         sleep(6)
@@ -235,7 +249,7 @@ final class WalkthroughTests: XCTestCase {
         tap("tabTransfers")
         picture("22 Transfers, now")
         tap("now")
-        wait(for: "4 photos saved", 60)
+        wait(for: "4 photos saved", 120)
         sleep(1)
         picture("23 Done")
         tap("share")
