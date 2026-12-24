@@ -27,7 +27,7 @@ final class WalkthroughTests: XCTestCase {
         guard let image = XCUIScreen.main.screenshot().image.cgImage,
               let strip = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: 40)),
               let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 1 }
         context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return Double(context.data!.load(as: UInt8.self)) / 255
     }
@@ -179,7 +179,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(cell(1023).exists)
         tap("Show all")
         app.swipeUp()
-        cell(1005).tap()
+        cell(1008).tap()
         wait(for: "Transferred, XS")
         sleep(2)
         picture("15 Transferred photo")
