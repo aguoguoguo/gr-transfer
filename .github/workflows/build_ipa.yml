@@ -88,26 +88,28 @@ jobs:
       fail-fast: false
       matrix:
         # Each one is a Mac. Keep them about equally long. "unit" needs test1Connect before it.
-        tests: ${{ fromJSON(inputs.run == 'unit' && '["test1Connect unit"]' || startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect unit", "test2Photos", "test3Transfers", "test5Edges test4Trouble"]') }}
+        tests: ${{ fromJSON(inputs.run == 'unit' && '["test1Connect unit"]' || startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect unit", "test2Photos", "test3Transfers", "test5Edges"]') }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-
-      - uses: ./.github/actions/test-mac
-
-      - name: Wait for the build
-        timeout-minutes: 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: Tools/fetch-tests.sh
-
-      - uses: ./.github/actions/run-tests
-        timeout-minutes: 25
+      - uses: ./.github/actions/test
         with:
           tests: ${{ matrix.tests }}
+
+  # Takes over the build job's place among the five Macs.
+  sixth:
+    name: test4Trouble
+    needs: build
+    if: github.event_name == 'pull_request' || inputs.run == 'everything'
+    runs-on: macos-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test
+        with:
+          tests: test4Trouble
 
   release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.run == 'release')

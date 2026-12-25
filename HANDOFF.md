@@ -58,7 +58,7 @@ Read in other projects, not checked by us. Sources are in the README.
 
 Runs take about 10 minutes, so check everything possible on the Mac first, collect every failure from a run, and push one combined fix.
 
-- **Pull request:** five Macs at once, GitHub's limit. The `build` job builds the app and its tests, checks the fake camera and makes the iPhone build. The other four start their simulators meanwhile, pick up that build and share the unit tests, the large batch and the five walkthroughs. All of them finish even if one fails, and a newer push stops the older run.
+- **Pull request:** five Macs at once, GitHub's limit. The `build` job builds the app and its tests, checks the fake camera and makes the iPhone build. The other four start their simulators meanwhile, pick up that build and share the unit tests, the large batch and four walkthroughs. The fifth walkthrough, a short one, gets a Mac when `build` is done. All of them finish even if one fails, and a newer push stops the older run.
 - **Push to `main`:** builds and releases. Changes to only Markdown, `mocks/` or `docs/` start nothing.
 - **By hand** (Actions, Run workflow): the unit tests, one walkthrough, or a release from `main`. `Tools/seed_walkthrough.sh` sets up what each walkthrough needs, so they don't depend on each other.
 
