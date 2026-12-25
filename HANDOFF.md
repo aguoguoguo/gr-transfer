@@ -56,12 +56,12 @@ Read in other projects, not checked by us. Sources are in the README.
 
 ## Checking
 
-Runs take about 25 minutes, so check everything possible on the Mac first, collect every failure from a run, and push one combined fix.
+Runs take about 10 minutes, so check everything possible on the Mac first, collect every failure from a run, and push one combined fix.
 
-- **Pull request:** fake camera tests, unit tests, the three walkthroughs, the large batch, then the iPhone build. It stops at the first failure, and a newer push stops the older run.
+- **Pull request:** five Macs at once, GitHub's limit. The `build` job builds the app and its tests, checks the fake camera and makes the iPhone build. The other four start their simulators meanwhile, pick up that build and share the unit tests, the large batch and the five walkthroughs. All of them finish even if one fails, and a newer push stops the older run.
 - **Push to `main`:** builds and releases. Changes to only Markdown, `mocks/` or `docs/` start nothing.
-- **By hand** (Actions, Run workflow): the unit tests, one walkthrough, or a release from `main`. `Tools/seed_walkthrough.sh` sets up a walkthrough that runs alone.
+- **By hand** (Actions, Run workflow): the unit tests, one walkthrough, or a release from `main`. `Tools/seed_walkthrough.sh` sets up what each walkthrough needs, so they don't depend on each other.
 
-This layout was written on 24 December after version 2's last test run. The test part hasn't run in its new order yet, and neither has the script on a real simulator.
+What makes a run slow is starting a simulator: about four minutes on each Mac before the first test, however few tests it has. `Tools/start-simulator.sh` turns off things the app doesn't use to keep that down. Saving a started simulator for the next run was tried and doesn't help. More Macs would, but GitHub gives a free account five at a time.
 
-The workflow puts `Tools/fake_camera.py` at the real camera's address on the build machine and walks through the whole app. The `screenshots` artifact of each run has every screen in light and dark, the app's log and the fake camera's log.
+The workflow puts `Tools/fake_camera.py` at the real camera's address on the build machine and walks through the whole app. The `screenshots` artifacts of each run have every screen in light and dark, the app's log and the fake camera's log.
