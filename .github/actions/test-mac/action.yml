@@ -1,0 +1,30 @@
+name: Set up a test Mac
+description: Starts the fake camera and a simulator. Doesn't wait for the simulator.
+runs:
+  using: composite
+  steps:
+    # Takes a minute and a half, so it starts first. Tools/run-tests.sh waits for it.
+    - name: Start a simulator
+      shell: bash
+      run: |
+        SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "
+        import json, sys
+        data = json.load(sys.stdin)['devices']
+        for runtime, devs in sorted(data.items(), reverse=True):
+            for d in devs:
+                if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                    print(d['udid'])
+                    sys.exit(0)
+        ")
+        echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+        nohup xcrun simctl boot "$SIM_ID" > /tmp/simulator.log 2>&1 &
+
+    # The fake camera gets the real one's address, so the app runs unchanged, with its real
+    # address and its real rules about plain HTTP.
+    - name: Start the fake camera at 192.168.0.1
+      shell: bash
+      run: |
+        sudo ifconfig lo0 alias 192.168.0.1
+        sudo -b sh -c 'python3 Tools/fake_camera.py --host 192.168.0.1 --port 80 --control-port 8099 --folder-split 5 --size-xs 1500000 --size-full 12000000 > /tmp/fake-camera.log 2>&1'
+        for _ in $(seq 60); do curl -fs http://192.168.0.1/v1/ping && break || sleep 1; done
+        curl -fs http://127.0.0.1:8099/state

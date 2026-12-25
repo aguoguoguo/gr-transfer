@@ -1,7 +1,8 @@
 import XCTest
 
 /// Uses the app like Austin would, against `Tools/fake_camera.py`, and takes a picture of every
-/// screen in light and dark. The tests run in alphabetical order and carry on from each other.
+/// screen in light and dark. Each test needs what `Tools/seed_walkthrough.sh` sets up for it, so
+/// GitHub can run them side by side on separate Macs.
 final class WalkthroughTests: XCTestCase {
     private let app = XCUIApplication()
 
@@ -85,8 +86,8 @@ final class WalkthroughTests: XCTestCase {
         button.tap()
     }
 
-    /// Connecting, the first transfer, looking around, one photo, picking many.
-    func test1Photos() throws {
+    /// Connecting, the first transfer, and what's remembered at the next launch.
+    func test1Connect() throws {
         try control("reset")
         try control("set?new=9&online=0")
         app.launch()
@@ -118,6 +119,24 @@ final class WalkthroughTests: XCTestCase {
         app.terminate()
 
         // A new launch on the camera's Wi-Fi goes straight to the photos.
+        try control("set?new=23")
+        app.launch()
+        button("selectNew", says: "Select 14 new")
+        wait(for: "GR III, 72%")
+        sleep(6) // let dates and sharper pictures arrive
+
+        // One that was just transferred, from Photos.
+        app.swipeUp()
+        cell(1008).tap()
+        wait(for: "Transferred, XS")
+        sleep(2)
+        picture("15 Transferred photo")
+        tap("Back")
+    }
+
+    /// Looking around, one photo, picking many.
+    func test2Photos() throws {
+        try control("reset")
         try control("set?new=23")
         app.launch()
         button("selectNew", says: "Select 14 new")
@@ -193,11 +212,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(cell(1023).exists)
         tap("Show all")
         app.swipeUp()
-        cell(1008).tap()
-        wait(for: "Transferred, XS")
-        sleep(2)
-        picture("15 Transferred photo")
-        tap("Back")
+        sleep(1)
 
         // Hold one, and keep the finger down to pick a run: 1023, 1022, then a drag along the next row.
         app.swipeDown()
@@ -222,8 +237,8 @@ final class WalkthroughTests: XCTestCase {
         tap("cancelSelect")
     }
 
-    /// Transferring while browsing, a dropout, the camera off, trouble.
-    func test2Transfers() throws {
+    /// Transferring while browsing, a dropout, the camera off.
+    func test3Transfers() throws {
         try control("reset")
         try control("set?new=23&rate=600000")
         app.launch()
@@ -316,9 +331,16 @@ final class WalkthroughTests: XCTestCase {
         let downloads = try control("state")["downloads"] as? [String: Int] ?? [:]
         XCTAssertEqual(downloads.values.reduce(0, +), 13, "\(downloads)")
         XCTAssertTrue(downloads.values.allSatisfy { $0 == 1 }, "\(downloads)")
+    }
+
+    /// A photo that doesn't work, and the Camera page.
+    func test4Trouble() throws {
+        try control("reset")
+        try control("set?new=23")
+        app.launch()
+        button("showNew", says: "Not transferred, 0")
 
         // A photo that arrives broken twice.
-        tap("showAll")
         try control("set?errorNext=2")
         cell(1023).press(forDuration: 0.8)
         cell(1022).tap()
@@ -350,7 +372,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     /// Screens for trouble, an empty card and a very big one.
-    func test3Edges() throws {
+    func test5Edges() throws {
         try control("reset")
         try control("set?new=30")
         app.launchEnvironment["PRETEND"] = "full"
