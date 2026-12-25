@@ -86,6 +86,14 @@ final class WalkthroughTests: XCTestCase {
         button.tap()
     }
 
+    /// iOS asks once per installed app, at its first transfer.
+    private func allowPhotos(picture name: String? = nil) {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+        guard allow.waitForExistence(timeout: 60) else { return }
+        if let name { picture(name, dark: false) }
+        allow.tap()
+    }
+
     /// Connecting, the first transfer, and what's remembered at the next launch.
     func test1Connect() throws {
         try control("reset")
@@ -110,11 +118,7 @@ final class WalkthroughTests: XCTestCase {
         tap("sizeXS")
         button("transfer", says: "Transfer 9 photos")
         tap("transfer")
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
-        if allow.waitForExistence(timeout: 60) {
-            picture("04 Photos question", dark: false)
-            allow.tap()
-        }
+        allowPhotos(picture: "04 Photos question")
         wait(for: "9 photos saved", 120)
         app.terminate()
 
@@ -250,6 +254,7 @@ final class WalkthroughTests: XCTestCase {
         tap("sizeFull")
         button("transfer", says: "Transfer 4 photos, 48 MB")
         tap("transfer")
+        allowPhotos()
         wait(for: "Transferring 2 of 4", 120)
         usleep(1_200_000)
         picture("20 Transferring")
@@ -345,6 +350,7 @@ final class WalkthroughTests: XCTestCase {
         cell(1023).press(forDuration: 0.8)
         cell(1022).tap()
         tap("transfer")
+        allowPhotos()
         wait(for: "1 photo saved", 120)
         wait(for: "1 photo couldn’t be copied")
         tap("backToPhotos")

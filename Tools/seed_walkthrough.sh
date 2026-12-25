@@ -1,13 +1,12 @@
 #!/bin/bash
 # Installs the app and puts it where a walkthrough expects it, as if the ones before it had just run.
-# Usage: Tools/seed_walkthrough.sh <simulator id> <unit | name of a walkthrough>
+# Usage: Tools/seed_walkthrough.sh <simulator id> <name of a walkthrough>
 set -euo pipefail
 sim=$1 test=$2 app=com.aguoguoguo.GRTransfer
 
 skipped=
 case $test in
-    test1Connect) exit 0 ;; # starts with a new app, and answers the question about Photos
-    unit) saved= ;; # the large batch only needs access to Photos
+    test1Connect) exit 0 ;; # starts with a new app
     test2Photos) saved="1 2 3 4 5 6 7 8 9" ;;
     test3Transfers) saved="1 2 3 4 5 6 7 8 9" skipped='"101RICOH/R0001020.JPG","101RICOH/R0001021.JPG"' ;;
     test4Trouble | test5Edges) saved="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 21 22 23" skipped='"101RICOH/R0001020.JPG"' ;;
@@ -15,9 +14,7 @@ case $test in
 esac
 
 xcrun simctl install "$sim" DerivedData/Build/Products/Debug-iphonesimulator/GRTransfer.app
-xcrun simctl privacy "$sim" grant photos "$app"
-[ "$test" != unit ] || exit 0
-
+# `simctl privacy grant photos` is no use: iOS 26 still asks. The walkthroughs answer it.
 library="$(xcrun simctl get_app_container "$sim" "$app" data)/Library"
 folder="$library/Application Support"
 mkdir -p "$folder" "$library/Preferences"

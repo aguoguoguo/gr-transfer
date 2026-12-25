@@ -30,7 +30,7 @@ env:
 
 jobs:
   # One Mac builds the app and its tests once. The others start their simulators meanwhile, then pick up
-  # the build and share the walkthroughs. GitHub runs at most five Macs at a time, and this uses five.
+  # the build and share the tests. GitHub runs at most five Macs at a time, and this uses five.
   build:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run != 'release')
     runs-on: macos-latest
@@ -62,9 +62,6 @@ jobs:
       - name: Check the fake camera
         run: python3 -m unittest Tools/test_fake_camera.py
 
-      - uses: ./.github/actions/test-mac
-        if: env.RUN == 'everything' || env.RUN == 'unit'
-
       # The release build uses other settings, so a pull request checks that it works too.
       - name: Build iPhone IPA
         if: env.RUN == 'everything'
@@ -78,14 +75,9 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Unit tests, and a large batch from the fake camera
-        if: env.RUN == 'everything' || env.RUN == 'unit'
-        timeout-minutes: 15
-        run: Tools/run-tests.sh unit
-
-  walkthrough:
+  test:
     name: ${{ matrix.tests }}
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(inputs.run, 'test')) || inputs.run == 'everything'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run != 'release')
     runs-on: macos-latest
     timeout-minutes: 35
     permissions:
@@ -95,8 +87,8 @@ jobs:
       # One run shows everything there is to fix.
       fail-fast: false
       matrix:
-        # Each line is one Mac. Keep them about equally long.
-        tests: ${{ fromJSON(startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect test4Trouble", "test2Photos", "test3Transfers", "test5Edges"]') }}
+        # Each one is a Mac. Keep them about equally long. "unit" needs test1Connect before it.
+        tests: ${{ fromJSON(inputs.run == 'unit' && '["test1Connect unit"]' || startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect unit", "test2Photos", "test3Transfers", "test5Edges test4Trouble"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -112,7 +104,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: Tools/fetch-tests.sh
 
-      - name: Walk through the screens
+      - name: Test
         timeout-minutes: 25
         env:
           TESTS: ${{ matrix.tests }}
