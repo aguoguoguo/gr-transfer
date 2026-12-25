@@ -1,0 +1,75 @@
+name: Test
+description: Starts the fake camera and a simulator, waits for the build job's app, runs some of the tests on it and keeps their pictures and logs. Needs a checkout.
+inputs:
+  tests:
+    description: Names for Tools/run-tests.sh, with spaces between them.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+
+    # The fake camera gets the real one's address, so the app runs unchanged, with its real
+    # address and its real rules about plain HTTP. First, because a starting simulator slows it down.
+    - name: Start the fake camera at 192.168.0.1
+      shell: bash
+      run: |
+        sudo ifconfig lo0 alias 192.168.0.1
+        sudo -b sh -c 'python3 Tools/fake_camera.py --host 192.168.0.1 --port 80 --control-port 8099 --folder-split 5 --size-xs 1500000 --size-full 12000000 > /tmp/fake-camera.log 2>&1'
+        for _ in $(seq 60); do curl -fs http://192.168.0.1/v1/ping && break || sleep 1; done
+        curl -fs http://127.0.0.1:8099/state
+
+    - name: Start a simulator
+      shell: bash
+      run: |
+        sudo mdutil -a -i off >/dev/null 2>&1 || true # the Mac's own search index
+        SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "
+        import json, sys
+        data = json.load(sys.stdin)['devices']
+        for runtime, devs in sorted(data.items(), reverse=True):
+            for d in devs:
+                if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                    print(d['udid'])
+                    sys.exit(0)
+        ")
+        echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+        nohup Tools/start-simulator.sh "$SIM_ID" > /tmp/simulator.log 2>&1 &
+
+    - name: Wait for the build
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: Tools/fetch-tests.sh
+
+    - name: Test
+      shell: bash
+      env:
+        TESTS: ${{ inputs.tests }}
+      run: |
+        python3 Tools/appearance_server.py "$SIM_ID" > /tmp/appearance.log 2>&1 &
+        # shellcheck disable=SC2086
+        Tools/run-tests.sh $TESTS
+
+    # One folder of pictures for each walkthrough.
+    - name: Collect screenshots and logs
+      if: always()
+      shell: bash
+      run: |
+        mkdir -p build/screens
+        for RESULT in build/*.xcresult; do
+          [ -e "$RESULT" ] || continue
+          xcrun xcresulttool export attachments --path "$RESULT" --output-path "build/screens/$(basename "$RESULT" .xcresult)" || true
+        done
+        cp /tmp/fake-camera.log /tmp/simulator.log build/screens/ || true
+        APP_DATA=$(xcrun simctl get_app_container "$SIM_ID" com.aguoguoguo.GRTransfer data) || true
+        cp "$APP_DATA/Library/Caches/connection-log.txt" build/screens/ || true
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: screenshots ${{ inputs.tests }}
+        path: build/screens
+        retention-days: 14
+        overwrite: true

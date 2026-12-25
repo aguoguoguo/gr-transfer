@@ -24,8 +24,9 @@ iPhone app (SwiftUI, iOS 17+, Swift 5 mode) that copies JPEGs from a Ricoh GR II
 | `GRTransfer/Camera` | Bluetooth, joining Wi-Fi, loading grid images, saving to Photos |
 | `GRTransfer/Views` | Screens. `AppModel.swift` holds the state |
 | `Tools/fake_camera.py` | Pretend camera for tests, standard-library Python |
+| `Tools/build-tests.sh`, `fetch-tests.sh`, `start-simulator.sh`, `run-tests.sh` | What GitHub's Macs do in a test run |
 | `project.yml` | XcodeGen makes the Xcode project from it |
 
 ## Checking
 
-There is no Xcode on Austin's Mac. `Tools/typecheck.sh` type-checks the whole app here in seconds. GitHub Actions builds, tests and photographs every screen. A pull request does all that without releasing. A push to `main` releases without testing, so never push app changes straight to it. Runs are slow: check what you can here first, and fix all of a run's failures in one push.
+There is no Xcode on Austin's Mac. `Tools/typecheck.sh` type-checks the whole app here in seconds. GitHub Actions builds, tests and photographs every screen. A pull request does all that without releasing. A push to `main` releases without testing, so never push app changes straight to it. A run takes about 10 minutes: check what you can here first, and fix all of a run's failures in one push.
