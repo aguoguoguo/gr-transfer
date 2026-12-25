@@ -75,6 +75,15 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # This Mac still has time for the shortest walkthrough.
+      - uses: ./.github/actions/test-mac
+        if: env.RUN == 'everything'
+
+      - uses: ./.github/actions/run-tests
+        if: env.RUN == 'everything'
+        with:
+          tests: test4Trouble
+
   test:
     name: ${{ matrix.tests }}
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run != 'release')
@@ -87,8 +96,9 @@ jobs:
       # One run shows everything there is to fix.
       fail-fast: false
       matrix:
-        # Each one is a Mac. Keep them about equally long. "unit" needs test1Connect before it.
-        tests: ${{ fromJSON(inputs.run == 'unit' && '["test1Connect unit"]' || startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect unit", "test2Photos", "test3Transfers", "test5Edges test4Trouble"]') }}
+        # Each one is a Mac. test4Trouble is in the build job. Keep them
+        # about equally long. "unit" needs test1Connect before it.
+        tests: ${{ fromJSON(inputs.run == 'unit' && '["test1Connect unit"]' || startsWith(inputs.run, 'test') && format('["{0}"]', inputs.run) || '["test1Connect unit", "test2Photos", "test3Transfers", "test5Edges"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -104,35 +114,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: Tools/fetch-tests.sh
 
-      - name: Test
+      - uses: ./.github/actions/run-tests
         timeout-minutes: 25
-        env:
-          TESTS: ${{ matrix.tests }}
-        run: |
-          python3 Tools/appearance_server.py "$SIM_ID" > /tmp/appearance.log 2>&1 &
-          # shellcheck disable=SC2086
-          Tools/run-tests.sh $TESTS
-
-      # One folder of pictures for each walkthrough.
-      - name: Collect screenshots and logs
-        if: always()
-        run: |
-          mkdir -p build/screens
-          for RESULT in build/*.xcresult; do
-            [ -e "$RESULT" ] || continue
-            xcrun xcresulttool export attachments --path "$RESULT" --output-path "build/screens/$(basename "$RESULT" .xcresult)" || true
-          done
-          cp /tmp/fake-camera.log build/screens/ || true
-          APP_DATA=$(xcrun simctl get_app_container "$SIM_ID" com.aguoguoguo.GRTransfer data) || true
-          cp "$APP_DATA/Library/Caches/connection-log.txt" build/screens/ || true
-
-      - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: screenshots ${{ matrix.tests }}
-          path: build/screens
-          retention-days: 14
-          overwrite: true
+          tests: ${{ matrix.tests }}
 
   release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.run == 'release')

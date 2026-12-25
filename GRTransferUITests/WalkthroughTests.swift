@@ -344,6 +344,7 @@ final class WalkthroughTests: XCTestCase {
         try control("set?new=23")
         app.launch()
         button("showNew", says: "Not transferred, 0")
+        sleep(6) // let dates and sharper pictures arrive
 
         // A photo that arrives broken twice.
         try control("set?errorNext=2")

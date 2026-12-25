@@ -3,10 +3,10 @@ description: Starts the fake camera and a simulator. Doesn't wait for the simula
 runs:
   using: composite
   steps:
-    # Takes a minute and a half, so it starts first. Tools/run-tests.sh waits for it.
     - name: Start a simulator
       shell: bash
       run: |
+        sudo mdutil -a -i off >/dev/null 2>&1 || true # the Mac's own search index
         SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "
         import json, sys
         data = json.load(sys.stdin)['devices']
@@ -17,7 +17,7 @@ runs:
                     sys.exit(0)
         ")
         echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
-        nohup xcrun simctl boot "$SIM_ID" > /tmp/simulator.log 2>&1 &
+        nohup Tools/start-simulator.sh "$SIM_ID" > /tmp/simulator.log 2>&1 &
 
     # The fake camera gets the real one's address, so the app runs unchanged, with its real
     # address and its real rules about plain HTTP.

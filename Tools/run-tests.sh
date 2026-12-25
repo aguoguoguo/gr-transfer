@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs tests that are already built, on a simulator that's starting or running.
+# Runs tests that are already built, on the simulator that Tools/start-simulator.sh starts.
 # Usage: SIM_ID=... Tools/run-tests.sh <unit | name of a walkthrough>...
 # "unit" has to come after a walkthrough that transfers something, because the large batch needs
 # access to Photos and can't answer iOS's question itself.
@@ -8,10 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=com.aguoguoguo.GRTransfer
 
-xcrun simctl bootstatus "$SIM_ID" -b | tail -1
-xcrun simctl status_bar "$SIM_ID" override --time 9:41 || true
-echo "The simulator is ready"
-Tools/calm-simulator.sh "$SIM_ID"
+for _ in $(seq 900); do [ -s /tmp/simulator.done ] && break || sleep 1; done
+cat /tmp/simulator.log
+[ "$(cat /tmp/simulator.done)" = 0 ] || { echo "::error::The simulator didn't start"; exit 1; }
 xctestrun=$(ls DerivedData/Build/Products/*.xctestrun)
 
 failed=0
